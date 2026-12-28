@@ -1,12 +1,17 @@
 idf_component_register(
     SRCS
         "app_main.c"
+        "account/account_service.cpp"
+        "account/esp_transport.cpp"
+        "network/wifi.c"
         "sd_card.c"
         "display/tft_display.c"
         "users/user_repository.c"
         "users/user_service.c"
+        "ui/account_screen.c"
         "ui/user_screen.c"
-    INCLUDE_DIRS "." "display" "users" "ui"
+        "ui/widgets.c"
+    INCLUDE_DIRS "." "account" "network" "display" "users" "ui"
     REQUIRES
         esp_driver_spi
         esp_driver_gpio
@@ -21,4 +26,12 @@ idf_component_register(
         lvgl
         esp_sqlite3
         log
+        arbeiter_auth
+        esp_event
+        esp_http_client
+        esp_netif
+        esp_timer
+        esp_wifi
+        mbedtls
+        nvs_flash
 )

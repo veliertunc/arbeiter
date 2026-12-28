@@ -5,30 +5,35 @@ description: HTTP endpoints exposed by Arbeiter Auth.
 
 All endpoints use JSON. Authenticated requests send the `session` cookie. The REST API is shared by all supported SDKs.
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| POST | `/v1/sign-up` | Create an account |
-| POST | `/v1/sign-in` | Authenticate and create a session |
-| POST | `/v1/sign-out` | Revoke the current session |
-| GET | `/v1/me` | Read the current user |
-| PATCH | `/v1/me` | Update the current profile |
-| DELETE | `/v1/me` | Delete the account after password confirmation |
-| GET | `/v1/sessions` | List sessions |
-| DELETE | `/v1/sessions/{session}` | Revoke a session |
-| POST | `/v1/email/verification` | Request verification email |
-| POST | `/v1/email/verification/consume` | Consume verification token |
-| POST | `/v1/password/reset` | Request password reset |
-| POST | `/v1/password/reset/consume` | Consume reset token |
-| GET, POST | `/v1/organizations` | List or create organizations |
-| DELETE | `/v1/organizations/{org}` | Delete an organization (owner only) |
-| GET | `/v1/organizations/{org}/members` | List members |
-| PUT | `/v1/organizations/{org}/members/{user}` | Change a role (200), or invite a non-member (202) |
-| DELETE | `/v1/organizations/{org}/members/{user}` | Remove a member, or leave |
-| POST | `/v1/organizations/{org}/transfer` | Make another member the owner (owner only, password required) |
-| GET | `/v1/organizations/{org}/invitations` | List pending invitations (admin or owner) |
-| DELETE | `/v1/organizations/{org}/invitations/{user}` | Cancel an invitation |
-| GET | `/v1/invitations` | List invitations addressed to the current user |
-| POST | `/v1/invitations/{org}/accept` | Accept an invitation |
-| DELETE | `/v1/invitations/{org}` | Decline an invitation |
+{/* BEGIN GENERATED ENDPOINTS: do not edit; run `go run ./cmd/sdkgen` in apps/backend */}
+
+| Method | Path | Purpose | SDK method |
+| --- | --- | --- | --- |
+| POST | `/v1/sign-up` | Create an account | `signUp` / `sign_up` |
+| POST | `/v1/sign-in` | Authenticate and create a session | `signIn` / `sign_in` |
+| POST | `/v1/sign-out` | Revoke the current session | `signOut` / `sign_out` |
+| GET | `/v1/me` | Read the current user | `me` |
+| PATCH | `/v1/me` | Update the current profile | `updateMe` / `update_me` |
+| DELETE | `/v1/me` | Delete the account after password confirmation | `deleteAccount` / `delete_account` |
+| GET | `/v1/sessions` | List the current user's sessions | `listSessions` / `list_sessions` |
+| DELETE | `/v1/sessions/{session}` | Revoke a session | `revokeSession` / `revoke_session` |
+| POST | `/v1/email/verification` | Send a verification email | `requestEmailVerification` / `request_email_verification` |
+| POST | `/v1/email/verification/consume` | Verify an email address with the emailed token | `verifyEmail` / `verify_email` |
+| POST | `/v1/password/reset` | Send a password reset email | `requestPasswordReset` / `request_password_reset` |
+| POST | `/v1/password/reset/consume` | Set a new password with the emailed token | `resetPassword` / `reset_password` |
+| GET | `/v1/organizations` | List the current user's organizations | `listOrganizations` / `list_organizations` |
+| POST | `/v1/organizations` | Create an organization owned by the current user | `createOrganization` / `create_organization` |
+| DELETE | `/v1/organizations/{org}` | Delete an organization (owner only) | `deleteOrganization` / `delete_organization` |
+| GET | `/v1/organizations/{org}/members` | List an organization's members | `listMembers` / `list_members` |
+| PUT | `/v1/organizations/{org}/members/{user}` | Change a member's role (200), or invite a user who is not a member yet (202) | `upsertMember` / `upsert_member` |
+| DELETE | `/v1/organizations/{org}/members/{user}` | Remove a member. Pass the current user's ID to leave | `deleteMember` / `delete_member` |
+| POST | `/v1/organizations/{org}/transfer` | Make another member the owner (owner only, password required) | `transferOrganization` / `transfer_organization` |
+| GET | `/v1/organizations/{org}/invitations` | List an organization's pending invitations (admin or owner) | `listOrganizationInvitations` / `list_organization_invitations` |
+| DELETE | `/v1/organizations/{org}/invitations/{user}` | Cancel a pending invitation | `cancelInvitation` / `cancel_invitation` |
+| GET | `/v1/invitations` | List invitations addressed to the current user | `listInvitations` / `list_invitations` |
+| POST | `/v1/invitations/{org}/accept` | Accept an invitation | `acceptInvitation` / `accept_invitation` |
+| DELETE | `/v1/invitations/{org}` | Decline an invitation | `declineInvitation` / `decline_invitation` |
+
+{/* END GENERATED ENDPOINTS */}
 
 The local API base URL is `http://localhost:8080`. Production must use HTTPS.

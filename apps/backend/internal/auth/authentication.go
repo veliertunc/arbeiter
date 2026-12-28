@@ -10,14 +10,8 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-type credentials struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Name     string `json:"name,omitempty"`
-}
-
 func (a *App) signUp(w http.ResponseWriter, r *http.Request) {
-	var in credentials
+	var in signUpRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -43,7 +37,7 @@ func (a *App) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
-	var in credentials
+	var in signInRequest
 	if !decode(w, r, &in) {
 		return
 	}

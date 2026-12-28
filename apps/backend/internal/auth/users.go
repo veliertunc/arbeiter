@@ -18,9 +18,7 @@ type identity struct {
 func (a *App) me(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, current(r)) }
 
 func (a *App) updateMe(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name string `json:"name"`
-	}
+	var in updateMeRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -40,9 +38,7 @@ func (a *App) updateMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Password string `json:"password"`
-	}
+	var in passwordRequest
 	if !decode(w, r, &in) {
 		return
 	}

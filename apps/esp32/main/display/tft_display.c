@@ -12,6 +12,23 @@
 #include "esp_lvgl_port.h"
 #include "lvgl.h"
 
+/* Kconfig leaves disabled bool options undefined. */
+#ifdef CONFIG_APP_TOUCH_SWAP_XY
+#define TOUCH_SWAP_XY 1
+#else
+#define TOUCH_SWAP_XY 0
+#endif
+#ifdef CONFIG_APP_TOUCH_MIRROR_X
+#define TOUCH_MIRROR_X 1
+#else
+#define TOUCH_MIRROR_X 0
+#endif
+#ifdef CONFIG_APP_TOUCH_MIRROR_Y
+#define TOUCH_MIRROR_Y 1
+#else
+#define TOUCH_MIRROR_Y 0
+#endif
+
 #define LCD_H_RES 240
 #define LCD_V_RES 320
 #define LCD_DRAW_BUFFER_LINES 20
@@ -53,7 +70,7 @@ static esp_err_t initialize_panel(void)
 
     const esp_lcd_panel_dev_config_t panel_config = {
         .reset_gpio_num = CONFIG_APP_LCD_RST_GPIO,
-        .rgb_endian = LCD_RGB_ENDIAN_RGB,
+        .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB,
         .bits_per_pixel = 16,
     };
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_ili9341(s_panel_io, &panel_config, &s_panel),
@@ -79,9 +96,9 @@ static esp_err_t initialize_touch(void)
         .rst_gpio_num = -1,
         .int_gpio_num = CONFIG_APP_TOUCH_IRQ_GPIO,
         .flags = {
-            .swap_xy = CONFIG_APP_TOUCH_SWAP_XY,
-            .mirror_x = CONFIG_APP_TOUCH_MIRROR_X,
-            .mirror_y = CONFIG_APP_TOUCH_MIRROR_Y,
+            .swap_xy = TOUCH_SWAP_XY,
+            .mirror_x = TOUCH_MIRROR_X,
+            .mirror_y = TOUCH_MIRROR_Y,
         },
     };
     return esp_lcd_touch_new_spi_xpt2046(io, &touch_config, &s_touch);

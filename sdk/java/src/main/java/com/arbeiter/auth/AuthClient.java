@@ -51,24 +51,130 @@ public final class AuthClient {
     }
 
     private ObjectNode object() { return json.createObjectNode(); }
-    public JsonNode signUp(String email, String password, String name) { ObjectNode b=object().put("email",email).put("password",password); if(name!=null)b.put("name",name); return request("POST","/v1/sign-up",b); }
-    public JsonNode signIn(String email,String password) { return request("POST","/v1/sign-in",object().put("email",email).put("password",password)); }
-    public JsonNode signOut() { return request("POST","/v1/sign-out",object()); }
-    public JsonNode me() { return request("GET","/v1/me",null); }
-    public JsonNode updateMe(String name) { return request("PATCH","/v1/me",object().put("name",name)); }
-    public JsonNode deleteAccount(String password) { return request("DELETE","/v1/me",object().put("password",password)); }
-    public JsonNode listSessions() { return request("GET","/v1/sessions",null); }
-    public JsonNode revokeSession(String id) { return request("DELETE","/v1/sessions/"+segment(id),null); }
-    public JsonNode requestEmailVerification() { return request("POST","/v1/email/verification",object()); }
-    public JsonNode verifyEmail(String token) { return request("POST","/v1/email/verification/consume",object().put("token",token)); }
-    public JsonNode requestPasswordReset(String email) { return request("POST","/v1/password/reset",object().put("email",email)); }
-    public JsonNode resetPassword(String token,String password) { return request("POST","/v1/password/reset/consume",object().put("token",token).put("password",password)); }
-    public JsonNode listOrganizations() { return request("GET","/v1/organizations",null); }
-    public JsonNode createOrganization(String name,String slug) { return request("POST","/v1/organizations",object().put("name",name).put("slug",slug)); }
-    public JsonNode deleteOrganization(String id) { return request("DELETE","/v1/organizations/"+segment(id),null); }
-    public JsonNode listMembers(String organizationId) { return request("GET","/v1/organizations/"+segment(organizationId)+"/members",null); }
-    public JsonNode upsertMember(String organizationId,String userId,String role) { return request("PUT","/v1/organizations/"+segment(organizationId)+"/members/"+segment(userId),object().put("role",role)); }
-    public JsonNode deleteMember(String organizationId,String userId) { return request("DELETE","/v1/organizations/"+segment(organizationId)+"/members/"+segment(userId),null); }
+
+    // BEGIN GENERATED ENDPOINTS: do not edit; run `go run ./cmd/sdkgen` in apps/backend
+    /** Create an account. Pass null to omit name. */
+    public JsonNode signUp(String email, String password, String name) {
+        ObjectNode body = object().put("email", email).put("password", password);
+        if (name != null) body.put("name", name);
+        return request("POST", "/v1/sign-up", body);
+    }
+
+    /** Authenticate and create a session. */
+    public JsonNode signIn(String email, String password) {
+        return request("POST", "/v1/sign-in", object().put("email", email).put("password", password));
+    }
+
+    /** Revoke the current session. */
+    public JsonNode signOut() {
+        return request("POST", "/v1/sign-out", object());
+    }
+
+    /** Read the current user. */
+    public JsonNode me() {
+        return request("GET", "/v1/me", null);
+    }
+
+    /** Update the current profile. */
+    public JsonNode updateMe(String name) {
+        return request("PATCH", "/v1/me", object().put("name", name));
+    }
+
+    /** Delete the account after password confirmation. */
+    public JsonNode deleteAccount(String password) {
+        return request("DELETE", "/v1/me", object().put("password", password));
+    }
+
+    /** List the current user's sessions. */
+    public JsonNode listSessions() {
+        return request("GET", "/v1/sessions", null);
+    }
+
+    /** Revoke a session. */
+    public JsonNode revokeSession(String sessionId) {
+        return request("DELETE", "/v1/sessions/" + segment(sessionId), null);
+    }
+
+    /** Send a verification email. */
+    public JsonNode requestEmailVerification() {
+        return request("POST", "/v1/email/verification", object());
+    }
+
+    /** Verify an email address with the emailed token. */
+    public JsonNode verifyEmail(String token) {
+        return request("POST", "/v1/email/verification/consume", object().put("token", token));
+    }
+
+    /** Send a password reset email. */
+    public JsonNode requestPasswordReset(String email) {
+        return request("POST", "/v1/password/reset", object().put("email", email));
+    }
+
+    /** Set a new password with the emailed token. */
+    public JsonNode resetPassword(String token, String password) {
+        return request("POST", "/v1/password/reset/consume", object().put("token", token).put("password", password));
+    }
+
+    /** List the current user's organizations. */
+    public JsonNode listOrganizations() {
+        return request("GET", "/v1/organizations", null);
+    }
+
+    /** Create an organization owned by the current user. */
+    public JsonNode createOrganization(String name, String slug) {
+        return request("POST", "/v1/organizations", object().put("name", name).put("slug", slug));
+    }
+
+    /** Delete an organization (owner only). */
+    public JsonNode deleteOrganization(String organizationId) {
+        return request("DELETE", "/v1/organizations/" + segment(organizationId), null);
+    }
+
+    /** List an organization's members. */
+    public JsonNode listMembers(String organizationId) {
+        return request("GET", "/v1/organizations/" + segment(organizationId) + "/members", null);
+    }
+
+    /** Change a member's role (200), or invite a user who is not a member yet (202). */
+    public JsonNode upsertMember(String organizationId, String userId, String role) {
+        return request("PUT", "/v1/organizations/" + segment(organizationId) + "/members/" + segment(userId), object().put("role", role));
+    }
+
+    /** Remove a member. Pass the current user's ID to leave. */
+    public JsonNode deleteMember(String organizationId, String userId) {
+        return request("DELETE", "/v1/organizations/" + segment(organizationId) + "/members/" + segment(userId), null);
+    }
+
+    /** Make another member the owner (owner only, password required). */
+    public JsonNode transferOrganization(String organizationId, String userId, String password) {
+        return request("POST", "/v1/organizations/" + segment(organizationId) + "/transfer", object().put("user_id", userId).put("password", password));
+    }
+
+    /** List an organization's pending invitations (admin or owner). */
+    public JsonNode listOrganizationInvitations(String organizationId) {
+        return request("GET", "/v1/organizations/" + segment(organizationId) + "/invitations", null);
+    }
+
+    /** Cancel a pending invitation. */
+    public JsonNode cancelInvitation(String organizationId, String userId) {
+        return request("DELETE", "/v1/organizations/" + segment(organizationId) + "/invitations/" + segment(userId), null);
+    }
+
+    /** List invitations addressed to the current user. */
+    public JsonNode listInvitations() {
+        return request("GET", "/v1/invitations", null);
+    }
+
+    /** Accept an invitation. */
+    public JsonNode acceptInvitation(String organizationId) {
+        return request("POST", "/v1/invitations/" + segment(organizationId) + "/accept", object());
+    }
+
+    /** Decline an invitation. */
+    public JsonNode declineInvitation(String organizationId) {
+        return request("DELETE", "/v1/invitations/" + segment(organizationId), null);
+    }
+    // END GENERATED ENDPOINTS
 
     private static String segment(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20"); }
 }

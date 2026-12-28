@@ -4,6 +4,9 @@
   "type": "module",
   "workspaces": ["sdk/js", "apps/api", "apps/blog", "apps/docs", "apps/web", "apps/mobile"],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks || exit 0",
+    "sdk:generate": "go -C apps/backend run ./cmd/sdkgen",
+    "sdk:check": "go -C apps/backend run ./cmd/sdkgen -check",
     "dev:api": "npm run dev --workspace @arbeiter/api-console",
     "dev:blog": "npm run dev --workspace @arbeiter/blog",
     "dev:docs": "npm run dev --workspace @arbeiter/docs",

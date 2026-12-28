@@ -1,5 +1,8 @@
+#include "account/account_service.h"
 #include "display/tft_display.h"
+#include "network/wifi.h"
 #include "sd_card.h"
+#include "ui/account_screen.h"
 #include "ui/user_screen.h"
 #include "users/user_repository.h"
 
@@ -45,5 +48,10 @@ void app_main(void)
         sd_card_unmount();
         return;
     }
+    /* The local directory works without a network, so neither failure stops the app. */
+    err = account_service_start(account_screen_changed);
+    if (err != ESP_OK) ESP_LOGE(TAG, "Account sign-in is unavailable: %s", esp_err_to_name(err));
+    err = wifi_start();
+    if (err != ESP_OK) ESP_LOGW(TAG, "Wi-Fi is unavailable: %s", esp_err_to_name(err));
     ESP_LOGI(TAG, "User manager ready; SQLite database is /sdcard/app.db");
 }

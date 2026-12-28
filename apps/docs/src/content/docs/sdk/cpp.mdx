@@ -5,8 +5,22 @@ description: Use the Arbeiter Auth C and C++ clients.
 
 ```cpp
 #include <arbeiter_auth/client.hpp>
-arbeiter_auth::AuthClient auth("https://auth.example.com");
+arbeiter::auth::AuthClient auth("https://auth.example.com");
 auto result = auth.sign_in("you@example.com", "your-password");
 ```
 
 The C++ client retains a session cookie. The `arbeiter_auth/c_api.h` header exposes a C interface. Link libcurl and nlohmann/json.
+
+## Without libcurl
+
+On a microcontroller, configure with `-DARBEITER_AUTH_WITH_CURL=OFF`, or compile only `src/client.cpp`, and send the requests yourself. This build leaves out the C interface.
+
+```cpp
+class DeviceTransport : public arbeiter::auth::Transport {
+  arbeiter::auth::HttpResponse send(const std::string& method, const std::string& url,
+                                    const std::string& body, const std::string& cookie) override;
+};
+arbeiter::auth::AuthClient auth("https://auth.example.com", std::make_shared<DeviceTransport>());
+```
+
+The SDK needs C++17 and exceptions. The ESP32 and STM32 apps in the repository contain complete transports.

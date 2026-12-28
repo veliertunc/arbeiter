@@ -63,5 +63,33 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(raised.exception.payload["message"], "authentication required")
 
 
+    def test_invitation_and_transfer_endpoints(self):
+        client = AuthClient("https://auth.example.test", opener=self.opener)
+        with patch.object(AbstractHTTPHandler, "do_open", self.fake_open):
+            client.transfer_organization("o/1", "u1", "secret")
+            client.list_organization_invitations("o1")
+            client.cancel_invitation("o1", "u1")
+            client.list_invitations()
+            client.accept_invitation("o1")
+            client.decline_invitation("o1")
+        calls = [(r.get_method(), r.full_url.removeprefix("https://auth.example.test"), r.data and json.loads(r.data)) for r in self.requests]
+        self.assertEqual(calls, [
+            ("POST", "/v1/organizations/o%2F1/transfer", {"user_id": "u1", "password": "secret"}),
+            ("GET", "/v1/organizations/o1/invitations", None),
+            ("DELETE", "/v1/organizations/o1/invitations/u1", None),
+            ("GET", "/v1/invitations", None),
+            ("POST", "/v1/invitations/o1/accept", {}),
+            ("DELETE", "/v1/invitations/o1", None),
+        ])
+
+    def test_optional_fields_are_omitted(self):
+        client = AuthClient("https://auth.example.test", opener=self.opener)
+        with patch.object(AbstractHTTPHandler, "do_open", self.fake_open):
+            client.sign_up("user@example.test", "password")
+            client.sign_up("user@example.test", "password", "Sam")
+        self.assertNotIn("name", json.loads(self.requests[0].data))
+        self.assertEqual(json.loads(self.requests[1].data)["name"], "Sam")
+
+
 if __name__ == "__main__":
     unittest.main()

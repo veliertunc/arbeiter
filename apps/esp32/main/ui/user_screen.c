@@ -8,14 +8,11 @@
 #include "esp_check.h"
 #include "esp_lvgl_port.h"
 #include "lvgl.h"
+#include "account_screen.h"
 #include "user_service.h"
+#include "widgets.h"
 
 #define SCREEN_WIDTH 240
-#define COLOR_BG 0xF3F6FB
-#define COLOR_INK 0x172033
-#define COLOR_MUTED 0x667085
-#define COLOR_ACCENT 0x2563EB
-#define COLOR_CARD 0xFFFFFF
 
 static lv_obj_t *s_home;
 static lv_obj_t *s_list;
@@ -33,27 +30,10 @@ static int64_t s_pending_delete_id;
 static size_t s_page;
 static size_t s_total;
 
-static lv_obj_t *make_button(lv_obj_t *parent, const char *text,
-                             int x, int y, int width, int height,
-                             lv_event_cb_t callback, void *user_data)
-{
-    lv_obj_t *button = lv_button_create(parent);
-    lv_obj_set_pos(button, x, y);
-    lv_obj_set_size(button, width, height);
-    lv_obj_set_style_radius(button, 9, 0);
-    lv_obj_set_style_bg_color(button, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_set_style_border_width(button, 0, 0);
-    lv_obj_t *label = lv_label_create(button);
-    lv_label_set_text(label, text);
-    lv_obj_center(label);
-    if (callback) lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, user_data);
-    return button;
-}
-
 static void set_notice(lv_obj_t *label, const char *message, bool error)
 {
     lv_label_set_text(label, message);
-    lv_obj_set_style_text_color(label, lv_color_hex(error ? 0xB42318 : 0x16803C), 0);
+    lv_obj_set_style_text_color(label, lv_color_hex(error ? COLOR_ERROR : COLOR_SUCCESS), 0);
 }
 
 static void refresh_home(void);
@@ -63,6 +43,12 @@ static void start_add_user(lv_event_t *event)
 {
     (void)event;
     open_form(NULL);
+}
+
+static void open_account(lv_event_t *event)
+{
+    (void)event;
+    account_screen_open(s_home);
 }
 
 static void start_edit_user(lv_event_t *event)
@@ -168,7 +154,7 @@ static void refresh_home(void)
         lv_obj_set_style_pad_all(row, 2, 0);
         lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
-        char summary[220];
+        char summary[sizeof(users[i].name) + sizeof(users[i].email)];
         (void)snprintf(summary, sizeof(summary), "%s\n%s", users[i].name, users[i].email);
         lv_obj_t *label = lv_label_create(row);
         lv_label_set_text(label, summary);
@@ -256,7 +242,7 @@ static void open_form(const user_record_t *record)
     lv_obj_clear_flag(s_form_screen, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *back = make_button(s_form_screen, "Back", 8, 8, 56, 32, form_cancel, NULL);
-    lv_obj_set_style_bg_color(back, lv_color_hex(0x475467), 0);
+    lv_obj_set_style_bg_color(back, lv_color_hex(COLOR_NEUTRAL), 0);
     lv_obj_t *title = lv_label_create(s_form_screen);
     lv_label_set_text(title, record ? "Edit user" : "New user");
     lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 17);
@@ -287,7 +273,7 @@ static void open_form(const user_record_t *record)
     lv_obj_set_size(s_role_dropdown, 224, 36);
     lv_obj_t *save = make_button(s_form_screen, "Save user", 8, 188, 108, 36, form_save, NULL);
     lv_obj_t *cancel = make_button(s_form_screen, "Cancel", 124, 188, 108, 36, form_cancel, NULL);
-    lv_obj_set_style_bg_color(cancel, lv_color_hex(0x475467), 0);
+    lv_obj_set_style_bg_color(cancel, lv_color_hex(COLOR_NEUTRAL), 0);
     (void)save;
 
     s_form_notice = lv_label_create(s_form_screen);
@@ -319,11 +305,13 @@ static esp_err_t create_home(void)
     lv_obj_clear_flag(s_home, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(s_home);
-    lv_label_set_text(title, "User manager");
+    lv_label_set_text(title, "Users");
     lv_obj_set_pos(title, 8, 10);
     lv_obj_set_style_text_color(title, lv_color_hex(COLOR_INK), 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
 
+    lv_obj_t *account = make_button(s_home, "Account", 76, 6, 76, 34, open_account, NULL);
+    lv_obj_set_style_bg_color(account, lv_color_hex(COLOR_NEUTRAL), 0);
     lv_obj_t *add = make_button(s_home, "+ Add", 158, 6, 74, 34, start_add_user, NULL);
     lv_obj_set_style_bg_color(add, lv_color_hex(COLOR_ACCENT), 0);
     s_count_label = lv_label_create(s_home);
@@ -346,12 +334,12 @@ static esp_err_t create_home(void)
 
     lv_obj_t *previous = make_button(s_home, "Prev", 8, 280, 58, 32,
                                      change_page, (void *)(intptr_t)-1);
-    lv_obj_set_style_bg_color(previous, lv_color_hex(0x475467), 0);
+    lv_obj_set_style_bg_color(previous, lv_color_hex(COLOR_NEUTRAL), 0);
     s_page_label = lv_label_create(s_home);
     lv_obj_align(s_page_label, LV_ALIGN_BOTTOM_MID, 0, -16);
     lv_obj_set_style_text_color(s_page_label, lv_color_hex(COLOR_MUTED), 0);
     lv_obj_t *next = make_button(s_home, "Next", 174, 280, 58, 32, change_page, (void *)1);
-    lv_obj_set_style_bg_color(next, lv_color_hex(0x475467), 0);
+    lv_obj_set_style_bg_color(next, lv_color_hex(COLOR_NEUTRAL), 0);
     return ESP_OK;
 }
 

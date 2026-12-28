@@ -16,30 +16,55 @@ export interface AuthClientOptions {
 export class AuthClient {
   constructor(options: AuthClientOptions);
   request(method: string, path: string, body?: unknown): Promise<AuthResult | undefined>;
+
+  // BEGIN GENERATED ENDPOINTS: do not edit; run `go run ./cmd/sdkgen` in apps/backend
+  /** Create an account. */
   signUp(email: string, password: string, name?: string): Promise<AuthResult | undefined>;
+  /** Authenticate and create a session. */
   signIn(email: string, password: string): Promise<AuthResult | undefined>;
+  /** Revoke the current session. */
   signOut(): Promise<AuthResult | undefined>;
+  /** Read the current user. */
   me(): Promise<AuthResult | undefined>;
+  /** Update the current profile. */
   updateMe(name: string): Promise<AuthResult | undefined>;
+  /** Delete the account after password confirmation. */
   deleteAccount(password: string): Promise<AuthResult | undefined>;
+  /** List the current user's sessions. */
   listSessions(): Promise<AuthResult | undefined>;
-  revokeSession(id: string): Promise<AuthResult | undefined>;
+  /** Revoke a session. */
+  revokeSession(sessionID: string): Promise<AuthResult | undefined>;
+  /** Send a verification email. */
   requestEmailVerification(): Promise<AuthResult | undefined>;
+  /** Verify an email address with the emailed token. */
   verifyEmail(token: string): Promise<AuthResult | undefined>;
+  /** Send a password reset email. */
   requestPasswordReset(email: string): Promise<AuthResult | undefined>;
+  /** Set a new password with the emailed token. */
   resetPassword(token: string, password: string): Promise<AuthResult | undefined>;
+  /** List the current user's organizations. */
   listOrganizations(): Promise<AuthResult | undefined>;
+  /** Create an organization owned by the current user. */
   createOrganization(name: string, slug: string): Promise<AuthResult | undefined>;
-  deleteOrganization(id: string): Promise<AuthResult | undefined>;
-  listMembers(orgID: string): Promise<AuthResult | undefined>;
-  /** Changes an existing member's role, or invites a user who is not a member yet. */
-  upsertMember(orgID: string, userID: string, role: string): Promise<AuthResult | undefined>;
-  /** Removes a member. Pass the current user's ID to leave. */
-  deleteMember(orgID: string, userID: string): Promise<AuthResult | undefined>;
-  transferOrganization(orgID: string, userID: string, password: string): Promise<AuthResult | undefined>;
-  listOrganizationInvitations(orgID: string): Promise<AuthResult | undefined>;
-  cancelInvitation(orgID: string, userID: string): Promise<AuthResult | undefined>;
+  /** Delete an organization (owner only). */
+  deleteOrganization(organizationID: string): Promise<AuthResult | undefined>;
+  /** List an organization's members. */
+  listMembers(organizationID: string): Promise<AuthResult | undefined>;
+  /** Change a member's role (200), or invite a user who is not a member yet (202). */
+  upsertMember(organizationID: string, userID: string, role: string): Promise<AuthResult | undefined>;
+  /** Remove a member. Pass the current user's ID to leave. */
+  deleteMember(organizationID: string, userID: string): Promise<AuthResult | undefined>;
+  /** Make another member the owner (owner only, password required). */
+  transferOrganization(organizationID: string, userID: string, password: string): Promise<AuthResult | undefined>;
+  /** List an organization's pending invitations (admin or owner). */
+  listOrganizationInvitations(organizationID: string): Promise<AuthResult | undefined>;
+  /** Cancel a pending invitation. */
+  cancelInvitation(organizationID: string, userID: string): Promise<AuthResult | undefined>;
+  /** List invitations addressed to the current user. */
   listInvitations(): Promise<AuthResult | undefined>;
-  acceptInvitation(orgID: string): Promise<AuthResult | undefined>;
-  declineInvitation(orgID: string): Promise<AuthResult | undefined>;
+  /** Accept an invitation. */
+  acceptInvitation(organizationID: string): Promise<AuthResult | undefined>;
+  /** Decline an invitation. */
+  declineInvitation(organizationID: string): Promise<AuthResult | undefined>;
+  // END GENERATED ENDPOINTS
 }

@@ -14,7 +14,8 @@
 #define APP_EVENT_QUEUE_LENGTH 8U
 #define APP_STATUS_TASK_STACK  256U
 #define APP_BUTTON_TASK_STACK  256U
-#define APP_AUTH_TASK_STACK    768U
+/* In words. The TLS handshake, JSON parsing, and C++ exceptions run on this stack. */
+#define APP_AUTH_TASK_STACK    4096U
 #define APP_TASK_PRIORITY      (tskIDLE_PRIORITY + 1U)
 
 typedef struct {

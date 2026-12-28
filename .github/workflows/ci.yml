@@ -37,6 +37,8 @@ jobs:
           cache-dependency-path: apps/backend/go.sum
       - run: go mod tidy
       - run: go vet ./...
+      - name: SDKs match the API
+        run: go run ./cmd/sdkgen -check
       - run: go test -race -cover ./...
       - run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - run: govulncheck ./...
@@ -84,6 +86,9 @@ jobs:
       - run: cmake -S sdk/cpp -B build/sdk-cpp -DBUILD_TESTING=ON
       - run: cmake --build build/sdk-cpp --parallel
       - run: ctest --test-dir build/sdk-cpp --output-on-failure
+      # Firmware builds have no libcurl.
+      - run: cmake -S sdk/cpp -B build/sdk-cpp-embedded -DARBEITER_AUTH_WITH_CURL=OFF
+      - run: cmake --build build/sdk-cpp-embedded --parallel
 
   sdk-java:
     runs-on: ubuntu-latest

@@ -89,45 +89,6 @@ func New(db *sql.DB, logger *slog.Logger) (*App, error) {
 	return &App{db: db, log: logger, secure: secure, origin: origin, tokenKey: []byte(secret), decoyHash: decoyHash}, nil
 }
 
-func (a *App) Handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
-	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
-		ctx, c := context.WithTimeout(r.Context(), 2*time.Second)
-		defer c()
-		if e := a.db.PingContext(ctx); e != nil {
-			writeJSON(w, 503, message{"unavailable"})
-			return
-		}
-		writeJSON(w, 200, map[string]string{"status": "ready"})
-	})
-	mux.HandleFunc("POST /v1/sign-up", a.signUp)
-	mux.HandleFunc("POST /v1/sign-in", a.signIn)
-	mux.HandleFunc("POST /v1/sign-out", a.authenticated(a.signOut))
-	mux.HandleFunc("GET /v1/sessions", a.authenticated(a.listSessions))
-	mux.HandleFunc("DELETE /v1/sessions/{session}", a.authenticated(a.revokeSession))
-	mux.HandleFunc("GET /v1/me", a.authenticated(a.me))
-	mux.HandleFunc("PATCH /v1/me", a.authenticated(a.updateMe))
-	mux.HandleFunc("DELETE /v1/me", a.authenticated(a.deleteAccount))
-	mux.HandleFunc("POST /v1/email/verification", a.authenticated(a.requestVerification))
-	mux.HandleFunc("POST /v1/email/verification/consume", a.consumeVerification)
-	mux.HandleFunc("POST /v1/password/reset", a.requestReset)
-	mux.HandleFunc("POST /v1/password/reset/consume", a.consumeReset)
-	mux.HandleFunc("GET /v1/organizations", a.authenticated(a.listOrgs))
-	mux.HandleFunc("POST /v1/organizations", a.verified(a.createOrg))
-	mux.HandleFunc("DELETE /v1/organizations/{org}", a.verified(a.deleteOrg))
-	mux.HandleFunc("GET /v1/organizations/{org}/members", a.verified(a.listMembers))
-	mux.HandleFunc("PUT /v1/organizations/{org}/members/{user}", a.verified(a.putMember))
-	mux.HandleFunc("DELETE /v1/organizations/{org}/members/{user}", a.authenticated(a.deleteMember))
-	mux.HandleFunc("POST /v1/organizations/{org}/transfer", a.verified(a.transferOrg))
-	mux.HandleFunc("GET /v1/organizations/{org}/invitations", a.verified(a.listOrgInvitations))
-	mux.HandleFunc("DELETE /v1/organizations/{org}/invitations/{user}", a.verified(a.cancelInvitation))
-	mux.HandleFunc("GET /v1/invitations", a.authenticated(a.listInvitations))
-	mux.HandleFunc("POST /v1/invitations/{org}/accept", a.verified(a.acceptInvitation))
-	mux.HandleFunc("DELETE /v1/invitations/{org}", a.authenticated(a.declineInvitation))
-	return a.middleware(mux)
-}
-
 func (a *App) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

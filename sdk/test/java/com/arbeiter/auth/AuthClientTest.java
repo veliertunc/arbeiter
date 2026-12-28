@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,6 +48,29 @@ class AuthClientTest {
         AuthException error = assertThrows(AuthException.class, client::me);
         assertEquals(401, error.status());
         assertEquals("authentication required", error.getMessage());
+    }
+
+    @Test void callsInvitationAndTransferEndpoints() {
+        List<String> calls = new ArrayList<>();
+        server.createContext("/", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            calls.add((exchange.getRequestMethod() + " " + exchange.getRequestURI().getRawPath() + " " + body).trim());
+            reply(exchange, 200, "{}");
+        });
+        AuthClient client = new AuthClient("http://127.0.0.1:" + server.getAddress().getPort());
+        client.transferOrganization("o/1", "u1", "secret");
+        client.listOrganizationInvitations("o1");
+        client.cancelInvitation("o1", "u1");
+        client.listInvitations();
+        client.acceptInvitation("o1");
+        client.declineInvitation("o1");
+        assertEquals(List.of(
+                "POST /v1/organizations/o%2F1/transfer {\"user_id\":\"u1\",\"password\":\"secret\"}",
+                "GET /v1/organizations/o1/invitations",
+                "DELETE /v1/organizations/o1/invitations/u1",
+                "GET /v1/invitations",
+                "POST /v1/invitations/o1/accept {}",
+                "DELETE /v1/invitations/o1"), calls);
     }
 
     private static void reply(com.sun.net.httpserver.HttpExchange exchange, int status, String body) throws IOException {

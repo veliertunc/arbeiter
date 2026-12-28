@@ -70,4 +70,29 @@ config APP_TOUCH_MIRROR_Y
     bool "Mirror touch Y axis"
     default n
 
+config APP_WIFI_SSID
+    string "Wi-Fi network name"
+    default ""
+    help
+        Leave empty to use only the local directory, without account sign-in.
+
+config APP_WIFI_PASSWORD
+    string "Wi-Fi password"
+    default ""
+    help
+        Stored in the ignored sdkconfig file and in the firmware image.
+
+config APP_AUTH_API_URL
+    string "Arbeiter Auth API URL"
+    default "https://auth.example.com"
+    help
+        Base URL without a path. The server certificate must chain to a public CA in ESP-IDF's
+        certificate bundle.
+
+config APP_AUTH_ALLOW_HTTP
+    bool "Allow an unencrypted http:// API URL (development only)"
+    default n
+    help
+        Sends passwords and session cookies in clear text over the network.
+
 endmenu

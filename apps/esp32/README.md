@@ -2,7 +2,7 @@
 
 An ESP-IDF application for managing a local user directory on an SD card. The interface runs on an SPI ILI9341 display with an XPT2046 resistive touchscreen using LVGL 9. Users can be created, listed, edited, and deleted. Data is stored in SQLite at `/sdcard/app.db`.
 
-This is a local directory demo. It does not create accounts in the Go authentication service, and it does not store passwords or authentication tokens.
+The **Account** button signs in to the Arbeiter Auth API over Wi-Fi through the C++ SDK (`sdk/cpp`) and shows the profile and organizations of the signed-in user. The local directory is separate: it does not create accounts in the authentication service, and it works without a network. Passwords and session cookies are kept in RAM only, so a restart signs you out.
 
 ## Hardware and wiring
 
@@ -36,14 +36,14 @@ idf.py set-target esp32
 idf.py menuconfig
 ```
 
-Under **Arbeiter ESP32 User Admin**, confirm the SPI and TFT/touch pins for your hardware. Then build and flash:
+Under **Arbeiter ESP32 User Admin**, confirm the SPI and TFT/touch pins for your hardware. For account sign-in, also set the Wi-Fi network and the API URL. The API must use HTTPS with a certificate from a public CA. To reach a development API over plain HTTP, enable the option that allows it; passwords are then sent unencrypted. Then build and flash:
 
 ```sh
 idf.py build
 idf.py -p PORT flash monitor
 ```
 
-The project manifest pins LVGL 9.5, Espressif’s LVGL port and ILI9341 driver, the XPT2046 touch driver, and an ESP-IDF SQLite component. The Component Manager resolves these into the ignored `managed_components/` directory.
+The project manifest pins LVGL 9.5, Espressif’s LVGL port and ILI9341 driver, the XPT2046 touch driver, an ESP-IDF SQLite component, and nlohmann/json for the C++ SDK. The Component Manager resolves these into the ignored `managed_components/` directory.
 
 ## Data and modules
 
@@ -52,6 +52,11 @@ The project manifest pins LVGL 9.5, Espressif’s LVGL port and ILI9341 driver, 
 - `users/user_repository.c`: SQLite schema and parameterized CRUD operations against `/sdcard/app.db`.
 - `users/user_service.c`: name, email, and role validation.
 - `ui/user_screen.c`: LVGL list, paging, create/edit form, and delete confirmation.
+- `ui/account_screen.c`: sign-in form and profile of the signed-in user.
+- `account/account_service.cpp`: runs the C++ SDK on its own task, so requests do not block the screen, and gives the C code a small interface.
+- `account/esp_transport.cpp`: the SDK's HTTP transport on `esp_http_client`, with certificate verification.
+- `network/wifi.c`: joins the configured Wi-Fi network and reconnects.
+- `components/arbeiter_auth/`: builds `sdk/cpp` as an ESP-IDF component, without libcurl.
 - `app_main.c`: startup and component coordination.
 
 The `users` table stores an integer ID, display name, unique case-insensitive email, role (`member`, `admin`, or `owner`), and timestamps. It never stores passwords. SQLite uses rollback journaling and full synchronous writes for the FAT volume; the database is serialized behind a mutex.
@@ -59,8 +64,10 @@ The `users` table stores an integer ID, display name, unique case-insensitive em
 ## Operational notes
 
 - Copy `/sdcard/app.db` regularly while the card is not being used, and use a known-good card. This demo does not include database backup/restore or recovery UI.
+- `sdkconfig.defaults` selects 4 MB of flash and `partitions.csv`, which gives the app 3 MB (the firmware is about 2.1 MB), and turns on C++ exceptions for the SDK. An existing `sdkconfig` keeps its old values; delete it or change them in menuconfig.
 - Keep the firmware partition large enough for the selected ESP-IDF, LVGL, and SQLite configuration. Boards with a small default OTA partition may need a custom partition table; changing to a single large app partition removes OTA rollback capability.
-- User records are local to this card and are not synchronized with the auth API.
+- User records are local to this card and are not synchronized with the auth API. Signing in does not restrict access to them.
+- The Wi-Fi password is compiled into the firmware image.
 - The XPT2046 driver’s coordinate mapping is panel-dependent. Adjust axis options and controller calibration values if buttons do not line up with touches.
 
 ## Dependency notes

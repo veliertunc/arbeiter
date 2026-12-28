@@ -8,16 +8,6 @@ import (
 	"strings"
 )
 
-type orgInput struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
-}
-
-type membershipInput struct {
-	UserID string `json:"user_id"`
-	Role   string `json:"role"`
-}
-
 // changeOrg runs fn in a transaction that holds the organization's row lock, so roles read
 // inside it cannot change before the commit. fn returns the response; errors roll back.
 func (a *App) changeOrg(w http.ResponseWriter, r *http.Request, fn func(tx *sql.Tx, org, role string) (int, string)) bool {
@@ -113,7 +103,7 @@ func (a *App) listOrgs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) createOrg(w http.ResponseWriter, r *http.Request) {
-	var in orgInput
+	var in organizationRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -179,7 +169,7 @@ func (a *App) listMembers(w http.ResponseWriter, r *http.Request) {
 // putMember changes an existing member's role, or invites a user who is not a member yet.
 func (a *App) putMember(w http.ResponseWriter, r *http.Request) {
 	actor, target := current(r), r.PathValue("user")
-	var in membershipInput
+	var in membershipRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -289,10 +279,7 @@ func (a *App) deleteMember(w http.ResponseWriter, r *http.Request) {
 
 // transferOrg makes another member the owner. The previous owner stays on as an admin.
 func (a *App) transferOrg(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		UserID   string `json:"user_id"`
-		Password string `json:"password"`
-	}
+	var in transferRequest
 	if !decode(w, r, &in) {
 		return
 	}

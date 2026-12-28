@@ -23,9 +23,7 @@ func (a *App) requestVerification(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) consumeVerification(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Token string `json:"token"`
-	}
+	var in tokenRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -41,9 +39,7 @@ func (a *App) consumeVerification(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) requestReset(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Email string `json:"email"`
-	}
+	var in emailRequest
 	if !decode(w, r, &in) {
 		return
 	}
@@ -71,10 +67,7 @@ func (a *App) sendReset(ctx context.Context, email string) {
 }
 
 func (a *App) consumeReset(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Token    string `json:"token"`
-		Password string `json:"password"`
-	}
+	var in resetPasswordRequest
 	if !decode(w, r, &in) {
 		return
 	}

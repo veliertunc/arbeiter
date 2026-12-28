@@ -1,0 +1,16 @@
+#!/bin/sh
+# Keeps the language SDKs in step with the API: when a commit touches the API or the generator,
+# regenerate the SDKs and add them to the commit.
+set -e
+if git diff --cached --quiet -- apps/backend/internal/auth apps/backend/internal/sdkgen apps/backend/cmd/sdkgen; then
+  exit 0
+fi
+if ! command -v go >/dev/null 2>&1; then
+  echo "pre-commit: Go is not installed, so the SDKs were not regenerated; CI will check them." >&2
+  exit 0
+fi
+changed=$(go -C apps/backend run ./cmd/sdkgen)
+for file in $changed; do
+  echo "pre-commit: updated $file"
+  git add -- "$file"
+done

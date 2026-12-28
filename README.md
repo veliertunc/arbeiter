@@ -8,7 +8,8 @@ This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, em
 
 The Go service lives in `apps/backend/`; the paths below are relative to it. Its handlers are in `internal/auth/`, the entry point in `cmd/server/`, and the SQL files in `migrations/`.
 
-- `app.go` wires configuration, routes, middleware, and authentication context.
+- `app.go` wires configuration, middleware, and authentication context; `routes.go` holds the route table and request types.
+- `internal/sdkgen/` and `cmd/sdkgen/` generate the language SDKs from that route table.
 - `authentication.go`, `users.go`, and `sessions.go` handle sign-in/sign-up, user CRUD, and session lifecycle respectively.
 - `email.go`, `action_tokens.go`, and `mailer.go` separate verification/reset endpoints, token persistence, and SMTP transport.
 - `organizations.go` and `invitations.go` contain organization, membership, and invitation operations; `rate_limit.go` and `audit.go` own abuse controls and audit writes.
@@ -19,15 +20,21 @@ The Go service lives in `apps/backend/`; the paths below are relative to it. Its
 
 ## Language SDKs
 
-Each SDK wraps the same cookie-session REST API: account sign-up/sign-in, profile and account lifecycle, sessions, email verification/password reset, organizations, and membership management. Invitation and ownership-transfer methods are currently in the JavaScript SDK only. Reuse a client instance to retain its session. Browser JavaScript uses credentialed requests so the browser can manage the HttpOnly cookie; server-side clients keep the cookie in the client instance.
+Each SDK wraps the same cookie-session REST API: account sign-up/sign-in, profile and account lifecycle, sessions, email verification/password reset, organizations, and membership management. Reuse a client instance to retain its session. Browser JavaScript uses credentialed requests so the browser can manage the HttpOnly cookie; server-side clients keep the cookie in the client instance.
 
 - JavaScript: `cd sdk/js && npm test` (Node.js 20+; no runtime dependencies).
 - Python: `python -m unittest discover -s sdk/test/py -p 'test_*.py'` (Python 3.10+; standard library).
 - Rust: `cargo test --manifest-path sdk/rs/Cargo.toml`.
-- C and C++: configure/build/test with CMake from `sdk/cpp`; requires libcurl and nlohmann/json. The C++ client exposes the full API, with a C-compatible API in `arbeiter_auth/c_api.h`.
+- C and C++: configure/build/test with CMake from `sdk/cpp`; requires libcurl and nlohmann/json. The C++ client has a C-compatible API in `arbeiter_auth/c_api.h`. On platforms without libcurl, build with `-DARBEITER_AUTH_WITH_CURL=OFF` and pass your own `Transport` to `AuthClient`; the ESP32 and STM32 apps do this. That build leaves out the C API.
 - Java: `mvn --file sdk/java/pom.xml test` (Java 17+).
 
 The tests under `sdk/test/` use mock HTTP servers/transports and do not require a running authentication service.
+
+### Keeping the SDKs up to date
+
+The endpoint methods of every SDK, and the endpoint table in the docs, are generated from `apps/backend/internal/auth/routes.go`. The router uses the same table and request types, so an endpoint cannot exist without its SDK methods. To add or change one, edit `routes.go` and commit: the Git hook in `.githooks/` regenerates the SDKs and adds them to the commit. `npm install` turns the hook on; without npm, run `git config core.hooksPath .githooks` once. CI fails if an SDK does not match the API.
+
+`npm run sdk:generate` updates the SDKs without committing, and `npm run sdk:check` only reports differences. Do not edit code between the `GENERATED ENDPOINTS` markers. Request fields must be strings; the generator stops with an error on other types.
 
 ## Product apps
 
@@ -39,8 +46,8 @@ Everything deployable is under `apps/`:
 - `apps/docs/`: Astro Starlight API and SDK documentation.
 - `apps/web/`: Next.js product site and account front end powered by the JavaScript SDK: sign-up, sign-in, email verification and password reset pages, plus a dashboard for the profile, sessions, organizations, and members.
 - `apps/mobile/`: Expo iOS/Android sign-in and account screen. The SDK uses Expo SecureStore to persist the session cookie.
-- `apps/esp32/`: ESP-IDF ESP32 touchscreen user manager using LVGL 9, ILI9341/XPT2046, and SQLite on `/sdcard/app.db`.
-- `apps/stm32/nucleo-f746zg/`: NUCLEO-F746ZG C firmware demo sending verified HTTPS auth requests over RJ45 Ethernet using lwIP, mbedTLS, CMSIS GPIO drivers, and FreeRTOS; see its README for CubeIDE setup and C SDK portability notes.
+- `apps/esp32/`: ESP-IDF ESP32 touchscreen user manager using LVGL 9, ILI9341/XPT2046, and SQLite on `/sdcard/app.db`, with account sign-in over Wi-Fi through the C++ SDK.
+- `apps/stm32/nucleo-f746zg/`: NUCLEO-F746ZG firmware demo that signs in through the C++ SDK over RJ45 Ethernet, using lwIP, mbedTLS, CMSIS GPIO drivers, and FreeRTOS; see its README for CubeIDE setup.
 
 The API console separates tRPC transport, session forwarding, state hooks, and screen components. The web app composes its landing page from section components and keeps auth state in a hook. The mobile app separates its SDK/SecureStore adapter, auth hook, screen, and reusable form/header components. The Astro blog keeps article data separate from its article card and route templates; the docs are divided by API topic and SDK.
 
@@ -56,7 +63,7 @@ npm run dev:mobile
 
 Each command runs one app; use separate terminals for apps you want open together. The API console uses `apps/api/.env` (`AUTH_API_URL`, default `http://localhost:8080`); copy its `.env.example` as a starting point. The Next.js app reads `NEXT_PUBLIC_AUTH_API_URL`. Expo reads `EXPO_PUBLIC_AUTH_API_URL`; on an Android emulator use `http://10.0.2.2:8080`, and on a physical phone use the computer's LAN address. For browser sign-in on the web app, configure the Go API's `APP_ORIGIN` to the web app origin (`http://localhost:3000` locally). Verification and reset emails link to pages on that origin. The API accepts one browser origin.
 
-The ESP32 app is built separately with ESP-IDF. See `apps/esp32/README.md` for TFT/SD wiring, menuconfig settings, and the local SQLite database behavior.
+The ESP32 app is built separately with ESP-IDF. See `apps/esp32/README.md` for TFT/SD wiring, menuconfig settings, account sign-in, and the local SQLite database behavior.
 
 Local app addresses are API console `http://localhost:5173`, blog `http://localhost:4321`, docs `http://localhost:4322`, web `http://localhost:3000`, and the Expo development launcher. Deploy each app independently and replace local cross-links and API origins with the deployed domains.
 
