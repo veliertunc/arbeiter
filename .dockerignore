@@ -1,0 +1,15 @@
+# The JavaScript apps are built from the repository root because they share the npm workspace
+# and sdk/js. Only what they need is sent. The backend has its own context in apps/backend.
+*
+!package.json
+!docker
+!sdk/js
+!apps/api
+!apps/blog
+!apps/docs
+!apps/web
+**/node_modules
+**/dist
+**/.astro
+**/.next
+**/.env*

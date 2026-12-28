@@ -6,6 +6,8 @@ This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, em
 
 ## Code layout
 
+The Go service lives in `apps/backend/`; the paths below are relative to it. Its handlers are in `internal/auth/`, the entry point in `cmd/server/`, and the SQL files in `migrations/`.
+
 - `app.go` wires configuration, routes, middleware, and authentication context.
 - `authentication.go`, `users.go`, and `sessions.go` handle sign-in/sign-up, user CRUD, and session lifecycle respectively.
 - `email.go`, `action_tokens.go`, and `mailer.go` separate verification/reset endpoints, token persistence, and SMTP transport.
@@ -13,7 +15,7 @@ This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, em
 - `http.go` and `security.go` contain shared request/response and cryptographic/validation helpers.
 - `test/unit/` contains black-box unit tests for configuration and exported validation policies.
 - `test/integration/` contains PostgreSQL API integration suites split by authentication, users, sessions, email, organizations, and rate limiting.
-- `sdk/{js,rs,cpp,py,java}/` contains the language clients; matching SDK tests live in `sdk/test/{js,rs,cpp,py,java}/`.
+- `sdk/{js,rs,cpp,py,java}/`, at the repository root, contains the language clients; matching SDK tests live in `sdk/test/{js,rs,cpp,py,java}/`.
 
 ## Language SDKs
 
@@ -29,9 +31,10 @@ The tests under `sdk/test/` use mock HTTP servers/transports and do not require 
 
 ## Product apps
 
-The frontend workspace contains five deployable apps:
+Everything deployable is under `apps/`:
 
-- `apps/api/`: React/Vite API console with a tRPC server. It forwards each browser session to the Go API through the JavaScript SDK.
+- `apps/backend/`: the Go API.
+- `apps/api/`: React/Vite API console with a tRPC server. In production the same server also serves the built console. It forwards each browser session to the Go API through the JavaScript SDK.
 - `apps/blog/`: Astro journal with a landing page and article routes.
 - `apps/docs/`: Astro Starlight API and SDK documentation.
 - `apps/web/`: Next.js product site and account front end powered by the JavaScript SDK: sign-up, sign-in, email verification and password reset pages, plus a dashboard for the profile, sessions, organizations, and members.
@@ -41,7 +44,7 @@ The frontend workspace contains five deployable apps:
 
 The API console separates tRPC transport, session forwarding, state hooks, and screen components. The web app composes its landing page from section components and keeps auth state in a hook. The mobile app separates its SDK/SecureStore adapter, auth hook, screen, and reusable form/header components. The Astro blog keeps article data separate from its article card and route templates; the docs are divided by API topic and SDK.
 
-Install workspace dependencies once with `npm install`. Start the Go API and PostgreSQL service using the Docker Compose instructions above, then run the desired app from the repository root:
+Install workspace dependencies once with `npm install`. Start the Go API and PostgreSQL with `docker compose up --build backend` (see below), then run the desired app from the repository root:
 
 ```sh
 npm run dev:api
@@ -59,10 +62,22 @@ Local app addresses are API console `http://localhost:5173`, blog `http://localh
 
 ## Run with Docker Compose
 
-1. Copy `.env.example` to `.env`. Set unique random `TOKEN_PEPPER` and `POSTGRES_PASSWORD` values and real SMTP settings. Use hex or URL-safe database password characters. `APP_ORIGIN` must be the public frontend origin that consumes verification/reset links.
-2. Run `docker compose up --build`.
+1. Copy `.env.example` to `.env`. Set unique random `TOKEN_PEPPER` and `POSTGRES_PASSWORD` values and real SMTP settings. Use hex or URL-safe database password characters. `APP_ORIGIN` must be the address where the browser opens the web app: `http://localhost:3000` locally.
+2. Run `docker compose up --build`. To run only some of the apps, name them: `docker compose up --build backend web`.
 3. Organizations need a verified email. Without working SMTP, verify a local account by hand: `docker compose exec db psql -U auth -d auth -c "UPDATE users SET email_verified=true WHERE email='you@example.com'"`.
-4. The API listens on `127.0.0.1:8080`. Compose uses development mode for its private local database. Put an HTTPS reverse proxy in front before production use.
+4. Open the apps. All ports bind to `127.0.0.1`; if one is taken, set its variable in `.env`.
+
+| Service   | Image source              | Address                 | Port variable  |
+| --------- | ------------------------- | ----------------------- | -------------- |
+| `backend` | `apps/backend/Dockerfile` | `http://localhost:8080` | `API_PORT`     |
+| `web`     | `apps/web/Dockerfile`     | `http://localhost:3000` | `WEB_PORT`     |
+| `console` | `apps/api/Dockerfile`     | `http://localhost:5173` | `CONSOLE_PORT` |
+| `docs`    | `apps/docs/Dockerfile`    | `http://localhost:4322` | `DOCS_PORT`    |
+| `blog`    | `apps/blog/Dockerfile`    | `http://localhost:4321` | `BLOG_PORT`    |
+
+If you change `WEB_PORT`, change `APP_ORIGIN` to match. The API address is compiled into the web app, so rebuild `web` after changing `API_PORT` or `PUBLIC_API_URL`. The JavaScript images build from the repository root, for example `docker build -f apps/web/Dockerfile .`; the backend builds from `apps/backend`. The mobile app and firmware run on devices and have no images.
+
+Compose uses development mode for its private local database. Put an HTTPS reverse proxy in front before production use.
 
 The migration service applies the numbered SQL files on startup. They are idempotent, but use a migration runner with recorded versions for future schema changes. Back up PostgreSQL regularly, test restoration, and store production secrets in a secrets manager.
 
@@ -115,8 +130,8 @@ Passwords require at least 12 bytes and are capped at bcrypt's 72-byte limit. Ac
 
 ## Verification and CI
 
-- `go test ./...` runs unit tests from `test/unit/` and the domain suites from `test/integration/`. PostgreSQL integration coverage runs when `AUTH_TEST_DATABASE_URL` points to a disposable database; each suite creates and drops an isolated schema.
-- CI runs `go vet`, race-enabled tests, and `govulncheck` with PostgreSQL. Dependabot checks Go modules and GitHub Actions weekly.
+- From `apps/backend`, `go test ./...` runs unit tests from `test/unit/` and the domain suites from `test/integration/`. PostgreSQL integration coverage runs when `AUTH_TEST_DATABASE_URL` points to a disposable database; each suite creates and drops an isolated schema.
+- CI runs `go vet`, race-enabled tests, and `govulncheck` with PostgreSQL, and builds every Docker image. Dependabot checks Go modules and GitHub Actions weekly.
 - PostgreSQL-backed limits currently allow 10 sign-ins and 5 sign-ups/reset/verification requests per client IP per minute. Password attempts are also limited to 20 per email in 15 minutes, and reset emails to 3 per account in 15 minutes, across all IPs. Other known API paths have a higher limit. Limits fail closed if the rate-limit store is unavailable. Old limit buckets are removed hourly.
 - Audit events are stored without request payloads or credentials. Export them to a protected append-only system and configure an explicit retention period.
 

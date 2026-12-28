@@ -1,4 +1,4 @@
-/** Mirrors ValidPassword in internal/auth/security.go: the limits are in bytes, not characters. */
+/** Mirrors ValidPassword in apps/backend/internal/auth/security.go: the limits are in bytes, not characters. */
 export function passwordProblem(password: string) {
   const bytes = new TextEncoder().encode(password).length;
   if (bytes < 12) return "Use at least 12 characters.";

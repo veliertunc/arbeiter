@@ -21,11 +21,11 @@ services:
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
-      - ./migrations:/migrations:ro
+      - ./apps/backend/migrations:/migrations:ro
     command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/001_init.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/002_operations.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/003_membership_security.sql"]
     restart: "no"
-  app:
-    build: .
+  backend:
+    build: ./apps/backend
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -33,6 +33,7 @@ services:
       APP_ENV: development
       DATABASE_URL: postgres://auth:${POSTGRES_PASSWORD}@db:5432/auth?sslmode=disable
       TOKEN_PEPPER: ${TOKEN_PEPPER:?set TOKEN_PEPPER}
+      # Must match the address people open the web app at.
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN}
       COOKIE_SECURE: "true"
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
@@ -42,7 +43,69 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # The browser calls this address, so it must be reachable from outside Docker.
+        NEXT_PUBLIC_AUTH_API_URL: ${PUBLIC_API_URL:-http://localhost:${API_PORT:-8080}}
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+  console:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      - backend
+    environment:
+      # Called from inside Docker, unlike the web app's browser requests.
+      AUTH_API_URL: http://backend:8080
+    ports:
+      - "127.0.0.1:${CONSOLE_PORT:-5173}:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+  docs:
+    build:
+      context: .
+      dockerfile: apps/docs/Dockerfile
+    ports:
+      - "127.0.0.1:${DOCS_PORT:-4322}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+  blog:
+    build:
+      context: .
+      dockerfile: apps/blog/Dockerfile
+    ports:
+      - "127.0.0.1:${BLOG_PORT:-4321}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 volumes:
   postgres-data:
