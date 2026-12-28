@@ -13,7 +13,8 @@ export class AuthClient {
     if (!baseURL) throw new TypeError("baseURL is required");
     if (typeof fetchImpl !== "function") throw new TypeError("fetch is required");
     this.baseURL = baseURL.replace(/\/+$/, "");
-    this.fetch = fetchImpl;
+    // Browsers reject the native fetch when it is called as a method of another object.
+    this.fetch = (...args) => fetchImpl(...args);
     this.headers = { ...headers };
     this.sessionCookie = undefined;
   }
@@ -62,4 +63,10 @@ export class AuthClient {
   listMembers(orgID) { return this.request("GET", `/v1/organizations/${encodeURIComponent(orgID)}/members`); }
   upsertMember(orgID, userID, role) { return this.request("PUT", `/v1/organizations/${encodeURIComponent(orgID)}/members/${encodeURIComponent(userID)}`, { role }); }
   deleteMember(orgID, userID) { return this.request("DELETE", `/v1/organizations/${encodeURIComponent(orgID)}/members/${encodeURIComponent(userID)}`); }
+  transferOrganization(orgID, userID, password) { return this.request("POST", `/v1/organizations/${encodeURIComponent(orgID)}/transfer`, { user_id: userID, password }); }
+  listOrganizationInvitations(orgID) { return this.request("GET", `/v1/organizations/${encodeURIComponent(orgID)}/invitations`); }
+  cancelInvitation(orgID, userID) { return this.request("DELETE", `/v1/organizations/${encodeURIComponent(orgID)}/invitations/${encodeURIComponent(userID)}`); }
+  listInvitations() { return this.request("GET", "/v1/invitations"); }
+  acceptInvitation(orgID) { return this.request("POST", `/v1/invitations/${encodeURIComponent(orgID)}/accept`, {}); }
+  declineInvitation(orgID) { return this.request("DELETE", `/v1/invitations/${encodeURIComponent(orgID)}`); }
 }

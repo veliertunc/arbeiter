@@ -35,7 +35,7 @@ func (a *App) issueActionToken(ctx context.Context, userID, purpose string) erro
 		return fmt.Errorf("APP_ORIGIN is required for email actions")
 	}
 	link := a.origin + "/email/verification?token=" + token
-	subject, body := "Verify your email", "Verify your email: "+link
+	subject, body := "Verify your email", "Verify your email: "+link+"\r\n\r\nIf you didn't create this account, ignore this email. Opening the link would confirm someone else's account with your address."
 	if purpose == "reset" {
 		subject = "Reset your password"
 		body = "Reset your password: " + a.origin + "/password/reset?token=" + token

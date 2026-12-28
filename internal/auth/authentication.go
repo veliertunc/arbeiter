@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -50,13 +52,28 @@ func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 401, message{"invalid email or password"})
 		return
 	}
+	bucket := a.passwordBucket(email)
+	if limited, retry := a.countAttempt(r.Context(), bucket, passwordAttemptLimit, passwordAttemptWindow); limited {
+		tooManyRequests(w, retry)
+		return
+	}
 	var id, hash, name string
 	var verified bool
 	e = a.db.QueryRowContext(r.Context(), `SELECT id::text,password_hash,name,email_verified FROM users WHERE email=$1 AND disabled_at IS NULL`, email).Scan(&id, &hash, &name, &verified)
-	if e != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
+	found := e == nil
+	if e != nil && !errors.Is(e, sql.ErrNoRows) {
+		a.log.Error("look up account", "error", e)
+		writeJSON(w, 500, message{"internal error"})
+		return
+	}
+	if !found {
+		hash = string(a.decoyHash)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !found {
 		writeJSON(w, 401, message{"invalid email or password"})
 		return
 	}
+	a.clearAttempts(r.Context(), bucket)
 	token, e := a.newSession(r.Context(), id)
 	if e != nil {
 		a.log.Error("create session", "error", e)
@@ -66,4 +83,21 @@ func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
 	setCookie(w, token, a.secure)
 	a.audit(r.Context(), id, id, "", "session.created")
 	writeJSON(w, 200, identity{ID: id, Email: email, Name: name, Verified: verified})
+}
+
+// confirmPassword re-checks the signed-in user's password before a sensitive action.
+func (a *App) confirmPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+	u := current(r)
+	bucket := a.passwordBucket(u.Email)
+	if limited, retry := a.countAttempt(r.Context(), bucket, passwordAttemptLimit, passwordAttemptWindow); limited {
+		tooManyRequests(w, retry)
+		return false
+	}
+	var hash string
+	if a.db.QueryRowContext(r.Context(), `SELECT password_hash FROM users WHERE id=$1`, u.ID).Scan(&hash) != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+		writeJSON(w, 401, message{"invalid password"})
+		return false
+	}
+	a.clearAttempts(r.Context(), bucket)
+	return true
 }

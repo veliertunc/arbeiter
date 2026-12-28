@@ -28,3 +28,5 @@ sdk/rs/target/
 __pycache__/
 *.py[cod]
 build/
+apps/web/next-env.d.ts
+*.tsbuildinfo

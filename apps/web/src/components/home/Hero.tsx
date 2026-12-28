@@ -4,7 +4,7 @@ export function Hero() {
       <div className="badge"><i/> AUTH INFRASTRUCTURE, REIMAGINED</div>
       <h1>Identity that<br/>moves <em>with you.</em></h1>
       <p>Give your product a secure foundation for every sign-in, user, and team. Ship the experience you imagined.</p>
-      <div className="hero-actions"><a className="button primary" href="#demo">Get started <span>→</span></a><a className="button ghost" href="http://localhost:4322">Explore the docs ↗</a></div>
+      <div className="hero-actions"><a className="button primary" href="/sign-up">Get started <span>→</span></a><a className="button ghost" href="http://localhost:4322">Explore the docs ↗</a></div>
       <div className="trusted"><span className="avatars"><i>A</i><i>M</i><i>J</i></span><span>Built for teams who care about identity</span></div>
     </div>
     <div className="hero-visual">

@@ -12,7 +12,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"golang.org/x/crypto/bcrypt"
 )
 
 type App struct {
@@ -21,7 +24,14 @@ type App struct {
 	secure   bool
 	origin   string
 	tokenKey []byte
+	// decoyHash is compared when an account does not exist, so both cases take equally long.
+	decoyHash  []byte
+	background sync.WaitGroup
 }
+
+// Wait blocks until background work, such as sending password-reset emails, has finished.
+func (a *App) Wait() { a.background.Wait() }
+
 type ctxKey string
 
 const identityKey ctxKey = "identity"
@@ -72,7 +82,11 @@ func New(db *sql.DB, logger *slog.Logger) (*App, error) {
 			return nil, fmt.Errorf("SMTP_PORT must be between 1 and 65535")
 		}
 	}
-	return &App{db: db, log: logger, secure: secure, origin: origin, tokenKey: []byte(secret)}, nil
+	decoyHash, err := bcrypt.GenerateFromPassword([]byte(newID()), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, fmt.Errorf("prepare password hashing: %w", err)
+	}
+	return &App{db: db, log: logger, secure: secure, origin: origin, tokenKey: []byte(secret), decoyHash: decoyHash}, nil
 }
 
 func (a *App) Handler() http.Handler {
@@ -100,11 +114,17 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/password/reset", a.requestReset)
 	mux.HandleFunc("POST /v1/password/reset/consume", a.consumeReset)
 	mux.HandleFunc("GET /v1/organizations", a.authenticated(a.listOrgs))
-	mux.HandleFunc("POST /v1/organizations", a.authenticated(a.createOrg))
-	mux.HandleFunc("DELETE /v1/organizations/{org}", a.authenticated(a.deleteOrg))
-	mux.HandleFunc("GET /v1/organizations/{org}/members", a.authenticated(a.listMembers))
-	mux.HandleFunc("PUT /v1/organizations/{org}/members/{user}", a.authenticated(a.putMember))
+	mux.HandleFunc("POST /v1/organizations", a.verified(a.createOrg))
+	mux.HandleFunc("DELETE /v1/organizations/{org}", a.verified(a.deleteOrg))
+	mux.HandleFunc("GET /v1/organizations/{org}/members", a.verified(a.listMembers))
+	mux.HandleFunc("PUT /v1/organizations/{org}/members/{user}", a.verified(a.putMember))
 	mux.HandleFunc("DELETE /v1/organizations/{org}/members/{user}", a.authenticated(a.deleteMember))
+	mux.HandleFunc("POST /v1/organizations/{org}/transfer", a.verified(a.transferOrg))
+	mux.HandleFunc("GET /v1/organizations/{org}/invitations", a.verified(a.listOrgInvitations))
+	mux.HandleFunc("DELETE /v1/organizations/{org}/invitations/{user}", a.verified(a.cancelInvitation))
+	mux.HandleFunc("GET /v1/invitations", a.authenticated(a.listInvitations))
+	mux.HandleFunc("POST /v1/invitations/{org}/accept", a.verified(a.acceptInvitation))
+	mux.HandleFunc("DELETE /v1/invitations/{org}", a.authenticated(a.declineInvitation))
 	return a.middleware(mux)
 }
 
@@ -133,8 +153,7 @@ func (a *App) middleware(next http.Handler) http.Handler {
 		}
 		if r.URL.Path != "/health/live" && r.URL.Path != "/health/ready" {
 			if limited, retry := a.rateLimited(r); limited {
-				w.Header().Set("Retry-After", fmt.Sprint(retry))
-				writeJSON(w, 429, message{"too many requests"})
+				tooManyRequests(w, retry)
 				return
 			}
 			if r.Header.Get("Content-Type") != "" && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
@@ -167,6 +186,17 @@ func (a *App) authenticated(fn http.HandlerFunc) http.HandlerFunc {
 		ctx = context.WithValue(ctx, sessionKey, sessionID)
 		fn(w, r.WithContext(ctx))
 	}
+}
+
+// verified admits signed-in users who have proved that they control their email address.
+func (a *App) verified(fn http.HandlerFunc) http.HandlerFunc {
+	return a.authenticated(func(w http.ResponseWriter, r *http.Request) {
+		if !current(r).Verified {
+			writeJSON(w, 403, message{"verify your email address first"})
+			return
+		}
+		fn(w, r)
+	})
 }
 
 func current(r *http.Request) identity {

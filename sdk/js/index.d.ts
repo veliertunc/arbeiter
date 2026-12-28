@@ -32,6 +32,14 @@ export class AuthClient {
   createOrganization(name: string, slug: string): Promise<AuthResult | undefined>;
   deleteOrganization(id: string): Promise<AuthResult | undefined>;
   listMembers(orgID: string): Promise<AuthResult | undefined>;
+  /** Changes an existing member's role, or invites a user who is not a member yet. */
   upsertMember(orgID: string, userID: string, role: string): Promise<AuthResult | undefined>;
+  /** Removes a member. Pass the current user's ID to leave. */
   deleteMember(orgID: string, userID: string): Promise<AuthResult | undefined>;
+  transferOrganization(orgID: string, userID: string, password: string): Promise<AuthResult | undefined>;
+  listOrganizationInvitations(orgID: string): Promise<AuthResult | undefined>;
+  cancelInvitation(orgID: string, userID: string): Promise<AuthResult | undefined>;
+  listInvitations(): Promise<AuthResult | undefined>;
+  acceptInvitation(orgID: string): Promise<AuthResult | undefined>;
+  declineInvitation(orgID: string): Promise<AuthResult | undefined>;
 }

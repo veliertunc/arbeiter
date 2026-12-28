@@ -11,6 +11,7 @@ import (
 func TestOrganizationCRUDAndAuthorization(t *testing.T) {
 	withTestApp(t, func(t *testing.T, db *sql.DB, server *httptest.Server) {
 		ownerID := signUp(t, server, "owner@example.test", "owner password is long enough")
+		verifyEmail(t, db, ownerID)
 		owner := signIn(t, server, "owner@example.test", "owner password is long enough")
 		if res := call(t, server, http.MethodPost, "/v1/organizations", `{"name":"Bad","slug":"a--b"}`, owner); res.status != http.StatusBadRequest {
 			t.Fatalf("invalid slug status=%d", res.status)
@@ -30,15 +31,20 @@ func TestOrganizationCRUDAndAuthorization(t *testing.T) {
 		}
 		memberID := signUp(t, server, "member@example.test", "member password is long enough")
 		adminID := signUp(t, server, "admin@example.test", "admin password is long enough")
-		memberPath := "/v1/organizations/" + orgID + "/members/" + memberID
-		if res = call(t, server, http.MethodPut, memberPath, `{"role":"member"}`, owner); res.status != http.StatusOK {
-			t.Fatalf("add member status=%d", res.status)
-		}
-		adminPath := "/v1/organizations/" + orgID + "/members/" + adminID
-		if res = call(t, server, http.MethodPut, adminPath, `{"role":"admin"}`, owner); res.status != http.StatusOK {
-			t.Fatalf("grant admin status=%d", res.status)
-		}
+		verifyEmail(t, db, memberID, adminID)
+		member := signIn(t, server, "member@example.test", "member password is long enough")
 		admin := signIn(t, server, "admin@example.test", "admin password is long enough")
+		acceptPath := "/v1/invitations/" + orgID + "/accept"
+		memberPath := "/v1/organizations/" + orgID + "/members/" + memberID
+		if res = call(t, server, http.MethodPut, memberPath, `{"role":"member"}`, owner); res.status != http.StatusAccepted {
+			t.Fatalf("invite member status=%d", res.status)
+		}
+		expect(t, "member accepts", call(t, server, http.MethodPost, acceptPath, "", member), http.StatusOK)
+		adminPath := "/v1/organizations/" + orgID + "/members/" + adminID
+		if res = call(t, server, http.MethodPut, adminPath, `{"role":"admin"}`, owner); res.status != http.StatusAccepted {
+			t.Fatalf("invite admin status=%d", res.status)
+		}
+		expect(t, "admin accepts", call(t, server, http.MethodPost, acceptPath, "", admin), http.StatusOK)
 		if res = call(t, server, http.MethodPut, memberPath, `{"role":"admin"}`, admin); res.status != http.StatusForbidden {
 			t.Fatalf("admin granted admin role: %d", res.status)
 		}

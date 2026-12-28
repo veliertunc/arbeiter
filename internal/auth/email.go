@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"context"
 	"net/http"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -47,14 +49,25 @@ func (a *App) requestReset(w http.ResponseWriter, r *http.Request) {
 	}
 	email, e := NormalizeEmail(in.Email)
 	if e == nil {
-		var id string
-		if a.db.QueryRowContext(r.Context(), `SELECT id::text FROM users WHERE email=$1 AND disabled_at IS NULL`, email).Scan(&id) == nil {
-			if e = a.issueActionToken(r.Context(), id, "reset"); e != nil {
-				a.log.Error("reset delivery failed", "user_id", id, "error", e)
-			}
-		}
+		// Runs after the response, so its timing does not reveal whether the account exists.
+		a.background.Go(func() { a.sendReset(context.WithoutCancel(r.Context()), email) })
 	}
 	writeJSON(w, 202, message{"if the account exists, reset instructions will be sent"})
+}
+
+func (a *App) sendReset(ctx context.Context, email string) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	var id string
+	if a.db.QueryRowContext(ctx, `SELECT id::text FROM users WHERE email=$1 AND disabled_at IS NULL`, email).Scan(&id) != nil {
+		return
+	}
+	if limited, _ := a.countAttempt(ctx, a.hash("reset-emails|"+email), resetEmailLimit, resetEmailWindow); limited {
+		return
+	}
+	if e := a.issueActionToken(ctx, id, "reset"); e != nil {
+		a.log.Error("reset delivery failed", "user_id", id, "error", e)
+	}
 }
 
 func (a *App) consumeReset(w http.ResponseWriter, r *http.Request) {
@@ -86,7 +99,9 @@ func (a *App) consumeReset(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, message{"invalid or expired token"})
 		return
 	}
-	if _, e = tx.ExecContext(r.Context(), `UPDATE users SET password_hash=$1,updated_at=now() WHERE id=$2`, string(hash), userID); e != nil {
+	// The token arrived by email, so using it also proves control of the address.
+	var email string
+	if e = tx.QueryRowContext(r.Context(), `UPDATE users SET password_hash=$1,email_verified=true,updated_at=now() WHERE id=$2 RETURNING email`, string(hash), userID).Scan(&email); e != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
@@ -99,6 +114,7 @@ func (a *App) consumeReset(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
+	a.clearAttempts(r.Context(), a.passwordBucket(email))
 	a.audit(r.Context(), "", userID, "", "password.reset")
 	writeJSON(w, 200, message{"password updated; please sign in again"})
 }

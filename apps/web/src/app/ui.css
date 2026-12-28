@@ -1,0 +1,95 @@
+/* Auth and dashboard screens. Everything is scoped under .ui so the marketing page is untouched. */
+.ui { --text: #4d5a6d; --danger: #b3261e; --good: #14704c; min-height: 100vh; background: #f8f9fc; color: var(--text); font-size: 15px; line-height: 1.5; }
+.ui h1, .ui h2 { font-family: Manrope, sans-serif; color: var(--ink); margin: 0; }
+.ui h1 { font-size: 26px; letter-spacing: -.6px; overflow-wrap: anywhere; }
+.ui h2 { font-size: 17px; }
+.ui p { margin: 0; }
+.ui small { font-size: 13px; }
+.ui b { color: var(--ink); }
+.ui a:not(.brand, .ui-button, nav a, .ui-tiles a, .ui-list a) { color: var(--purple); font-weight: 600; }
+.ui a:hover:not(.brand, .ui-button) { text-decoration: underline; }
+.ui :focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.ui form { display: grid; gap: 16px; justify-items: start; }
+.ui form > * { width: 100%; }
+.ui form > .ui-button { width: auto; }
+
+.ui-field { display: grid; gap: 6px; color: var(--ink); font-weight: 600; font-size: 14px; }
+.ui-field small { font-weight: 400; color: var(--text); }
+.ui input, .ui select { font: 400 15px 'DM Sans', sans-serif; color: var(--ink); background: #fff; border: 1px solid #c5ccd8; border-radius: 8px; height: 42px; padding: 0 12px; width: 100%; }
+.ui input[readonly] { background: #f3f4f8; }
+.ui td select { width: auto; height: 36px; }
+
+.ui-button { display: inline-grid; place-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; font: 600 14px 'DM Sans', sans-serif; cursor: pointer; white-space: nowrap; }
+.ui-button.primary { background: var(--purple); color: #fff; }
+.ui-button.primary:hover { background: #4937c9; }
+.ui-button.secondary { background: #fff; border-color: #c5ccd8; color: var(--ink); }
+.ui-button.secondary:hover { background: #f3f4f8; }
+.ui-button.danger { background: var(--danger); color: #fff; }
+.ui-button.danger:hover { background: #8f1d17; }
+.ui-button:disabled { opacity: .55; cursor: not-allowed; }
+.ui-confirm { display: inline-flex; gap: 8px; }
+
+.ui-notice { padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+.ui-notice.success { background: #e6f5ee; color: var(--good); }
+.ui-notice.error { background: #fdeceb; color: var(--danger); }
+.ui-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ui-center { display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
+
+.auth-shell { display: grid; align-content: center; justify-items: center; gap: 24px; padding: 40px 20px; }
+.auth-box { width: 100%; max-width: 400px; padding: 32px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.ui .auth-lead { margin: 6px 0 24px; }
+.auth-box > .ui-button, .auth-box form > .ui-button { width: 100%; }
+.auth-box > [aria-live]:not(:empty) { margin-bottom: 16px; }
+.auth-aside, .auth-foot { font-size: 14px; }
+
+.dash { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.dash-side { background: #fff; border-right: 1px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh; }
+.dash-side .brand { padding: 0 10px; }
+.dash-side nav { display: grid; gap: 4px; }
+.dash-side nav a { padding: 9px 12px; border-radius: 8px; font-weight: 500; }
+.dash-side nav a:hover { background: #f3f4f8; text-decoration: none; }
+.dash-side nav a[aria-current] { background: #efedff; color: var(--purple); font-weight: 600; }
+.dash-user { margin-top: auto; display: grid; gap: 4px; padding: 16px 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.dash-user .ui-button { margin-top: 10px; }
+.dash-main { padding: 40px; max-width: 960px; width: 100%; display: grid; gap: 20px; align-content: start; }
+.dash-main > [aria-live]:empty { display: none; }
+
+.ui-title { display: grid; gap: 4px; margin-bottom: 4px; }
+.ui-back { justify-self: start; font-size: 14px; }
+.ui-panel, .ui-callout { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+.ui-panel { display: grid; gap: 18px; justify-items: start; }
+.ui-panel > * { width: 100%; }
+.ui-panel > .ui-button { width: auto; }
+.ui-panel > [aria-live]:empty, .ui form > [aria-live]:empty { display: none; }
+.ui-panel header { display: grid; gap: 4px; }
+.ui-panel form { max-width: 460px; }
+.ui-panel.danger { border-color: #efc4c1; }
+.ui-callout { display: flex; justify-content: space-between; align-items: center; gap: 20px; background: #fff8e8; border-color: #f0dcae; }
+.ui-callout .ui-notice { margin-top: 10px; }
+
+.ui-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.ui-tiles a { display: grid; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-wrap: anywhere; }
+.ui-tiles a:hover, .ui-list a:hover { border-color: var(--purple); text-decoration: none; }
+.ui-tiles strong { font: 700 24px Manrope, sans-serif; color: var(--ink); }
+
+.ui-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ui-list a { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.ui-list b, .ui-list small, .ui td b, .ui td small { display: block; }
+.ui-tag { display: inline-block; padding: 3px 9px; border-radius: 6px; background: #eef0f5; color: var(--text); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ui-tag.good { background: #e6f5ee; color: var(--good); }
+
+.ui-scroll { overflow-x: auto; }
+.ui table { width: 100%; border-collapse: collapse; }
+.ui th { text-align: left; font-size: 13px; font-weight: 600; padding: 0 16px 8px 0; }
+.ui td { padding: 12px 16px 12px 0; border-top: 1px solid var(--line); height: 65px; }
+.ui .ui-actions { text-align: right; padding-right: 0; }
+
+@media (max-width: 760px) {
+  .dash { display: block; }
+  .dash-side { position: static; height: auto; padding: 16px; gap: 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .dash-side nav { display: flex; overflow-x: auto; }
+  .dash-user { padding-top: 12px; }
+  .dash-user .ui-button { justify-self: start; }
+  .dash-main { padding: 24px 16px; }
+  .ui-callout { flex-direction: column; align-items: flex-start; }
+}

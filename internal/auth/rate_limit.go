@@ -1,9 +1,11 @@
 package auth
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -33,19 +35,47 @@ func (a *App) rateLimited(r *http.Request) (bool, int) {
 	default:
 		if strings.HasPrefix(r.URL.Path, "/v1/organizations/") {
 			scope = "organization-management"
+		} else if strings.HasPrefix(r.URL.Path, "/v1/invitations/") {
+			scope = "invitation-management"
 		} else if strings.HasPrefix(r.URL.Path, "/v1/sessions/") {
 			scope = "session-management"
-		} else if r.URL.Path == "/v1/me" || r.URL.Path == "/v1/sessions" || r.URL.Path == "/v1/organizations" {
+		} else if r.URL.Path == "/v1/me" || r.URL.Path == "/v1/sessions" || r.URL.Path == "/v1/organizations" || r.URL.Path == "/v1/invitations" {
 			scope = "authenticated-api"
 		} else {
 			return false, 0
 		}
 	}
 	ip := rateClientIP(r)
-	bucket := a.hash(ip + "|" + scope)
+	return a.countAttempt(r.Context(), a.hash(ip+"|"+scope), limit, time.Minute)
+}
+
+const (
+	passwordAttemptLimit  = 20
+	passwordAttemptWindow = 15 * time.Minute
+	resetEmailLimit       = 3
+	resetEmailWindow      = 15 * time.Minute
+)
+
+// passwordBucket counts password attempts against one email from every address. Unknown
+// emails are counted too, so being limited does not reveal whether an account exists.
+func (a *App) passwordBucket(email string) string { return a.hash("password-attempts|" + email) }
+
+func (a *App) clearAttempts(ctx context.Context, bucket string) {
+	if _, err := a.db.ExecContext(ctx, `DELETE FROM rate_limits WHERE bucket=$1`, bucket); err != nil {
+		a.log.Error("clear attempts", "error", err)
+	}
+}
+
+func tooManyRequests(w http.ResponseWriter, retry int) {
+	w.Header().Set("Retry-After", strconv.Itoa(retry))
+	writeJSON(w, 429, message{"too many requests"})
+}
+
+// countAttempt records an attempt and reports whether the bucket is over its limit, and for how many seconds.
+func (a *App) countAttempt(ctx context.Context, bucket string, limit int, window time.Duration) (bool, int) {
 	var attempts int
 	var start time.Time
-	err := a.db.QueryRowContext(r.Context(), `INSERT INTO rate_limits(bucket,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(bucket) DO UPDATE SET window_start=CASE WHEN rate_limits.window_start<=now()-interval '1 minute' THEN now() ELSE rate_limits.window_start END,attempts=CASE WHEN rate_limits.window_start<=now()-interval '1 minute' THEN 1 ELSE rate_limits.attempts+1 END RETURNING attempts,window_start`, bucket).Scan(&attempts, &start)
+	err := a.db.QueryRowContext(ctx, `INSERT INTO rate_limits(bucket,window_start,attempts) VALUES($1,now(),1) ON CONFLICT(bucket) DO UPDATE SET window_start=CASE WHEN rate_limits.window_start<=now()-make_interval(secs=>$2) THEN now() ELSE rate_limits.window_start END,attempts=CASE WHEN rate_limits.window_start<=now()-make_interval(secs=>$2) THEN 1 ELSE rate_limits.attempts+1 END RETURNING attempts,window_start`, bucket, window.Seconds()).Scan(&attempts, &start)
 	if err != nil {
 		a.log.Error("rate limit store unavailable", "error", err)
 		return true, 60
@@ -53,7 +83,7 @@ func (a *App) rateLimited(r *http.Request) (bool, int) {
 	if attempts <= limit {
 		return false, 0
 	}
-	retry := int(time.Until(start.Add(time.Minute)).Seconds())
+	retry := int(time.Until(start.Add(window)).Seconds())
 	if retry < 1 {
 		retry = 1
 	}

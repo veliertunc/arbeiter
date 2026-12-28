@@ -47,9 +47,7 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := current(r)
-	var hash string
-	if a.db.QueryRowContext(r.Context(), `SELECT password_hash FROM users WHERE id=$1`, u.ID).Scan(&hash) != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil {
-		writeJSON(w, 401, message{"invalid password"})
+	if !a.confirmPassword(w, r, in.Password) {
 		return
 	}
 	retiredPassword, err := randomToken(48)
@@ -62,15 +60,6 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
-	var owns bool
-	if a.db.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM memberships WHERE user_id=$1 AND role='owner' AND org_id IN (SELECT id FROM organizations WHERE deleted_at IS NULL))`, u.ID).Scan(&owns) != nil {
-		writeJSON(w, 500, message{"internal error"})
-		return
-	}
-	if owns {
-		writeJSON(w, 409, message{"transfer organization ownership or delete owned organizations first"})
-		return
-	}
 	tx, err := a.db.BeginTx(r.Context(), nil)
 	if err != nil {
 		writeJSON(w, 500, message{"internal error"})
@@ -81,11 +70,25 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
+	// Checked after the update has locked the user, so a concurrent transfer cannot slip in between.
+	var owns bool
+	if tx.QueryRowContext(r.Context(), `SELECT EXISTS(SELECT 1 FROM memberships WHERE user_id=$1 AND role='owner' AND org_id IN (SELECT id FROM organizations WHERE deleted_at IS NULL))`, u.ID).Scan(&owns) != nil {
+		writeJSON(w, 500, message{"internal error"})
+		return
+	}
+	if owns {
+		writeJSON(w, 409, message{"transfer organization ownership or delete owned organizations first"})
+		return
+	}
 	if _, err = tx.ExecContext(r.Context(), `UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL`, u.ID); err != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
 	if _, err = tx.ExecContext(r.Context(), `DELETE FROM memberships WHERE user_id=$1`, u.ID); err != nil {
+		writeJSON(w, 500, message{"internal error"})
+		return
+	}
+	if _, err = tx.ExecContext(r.Context(), `DELETE FROM invitations WHERE user_id=$1`, u.ID); err != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}

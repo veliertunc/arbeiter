@@ -59,7 +59,7 @@ func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	for _, name := range []string{"001_init.sql", "002_operations.sql"} {
+	for _, name := range []string{"001_init.sql", "002_operations.sql", "003_membership_security.sql"} {
 		contents, e := os.ReadFile(filepath.Join("..", "..", "migrations", name))
 		if e != nil {
 			t.Fatal(e)
@@ -96,6 +96,7 @@ func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(app.Wait)
 	server := httptest.NewServer(app.Handler())
 	t.Cleanup(server.Close)
 	run(t, db, server)
@@ -167,6 +168,61 @@ func signIn(t *testing.T, server *httptest.Server, email, password string) *http
 	}
 	t.Fatal("sign-in did not set session cookie")
 	return nil
+}
+
+func verifyEmail(t *testing.T, db *sql.DB, userIDs ...string) {
+	t.Helper()
+	for _, id := range userIDs {
+		if _, err := db.Exec(`UPDATE users SET email_verified=true WHERE id=$1`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// member is a verified, signed-in user.
+type member struct {
+	id     string
+	cookie *http.Cookie
+}
+
+const memberPassword = "a sufficiently long password"
+
+func newMember(t *testing.T, db *sql.DB, server *httptest.Server, name string) member {
+	t.Helper()
+	id := signUp(t, server, name+"@example.test", memberPassword)
+	verifyEmail(t, db, id)
+	return member{id, signIn(t, server, name+"@example.test", memberPassword)}
+}
+
+func newOrganization(t *testing.T, server *httptest.Server, owner member) string {
+	t.Helper()
+	res := call(t, server, http.MethodPost, "/v1/organizations", `{"name":"Example Org","slug":"example-org"}`, owner.cookie)
+	expect(t, "create organization", res, http.StatusCreated)
+	return "/v1/organizations/" + object(t, res)["id"].(string)
+}
+
+// join invites a user as the owner and accepts on their behalf.
+func join(t *testing.T, server *httptest.Server, org string, owner, user member, role string) {
+	t.Helper()
+	expect(t, "invite", call(t, server, http.MethodPut, org+"/members/"+user.id, `{"role":"`+role+`"}`, owner.cookie), http.StatusAccepted)
+	expect(t, "accept", call(t, server, http.MethodPost, strings.Replace(org, "organizations", "invitations", 1)+"/accept", "", user.cookie), http.StatusOK)
+}
+
+func roleOf(t *testing.T, db *sql.DB, org, userID string) string {
+	t.Helper()
+	var role string
+	err := db.QueryRow(`SELECT role FROM memberships WHERE org_id=$1 AND user_id=$2`, strings.TrimPrefix(org, "/v1/organizations/"), userID).Scan(&role)
+	if err != nil && err != sql.ErrNoRows {
+		t.Fatal(err)
+	}
+	return role
+}
+
+func expect(t *testing.T, step string, res apiResponse, status int) {
+	t.Helper()
+	if res.status != status {
+		t.Fatalf("%s: status=%d want=%d body=%s", step, res.status, status, res.body)
+	}
 }
 
 func insertActionToken(t *testing.T, db *sql.DB, userID, token, purpose string, expires time.Time) {

@@ -22,7 +22,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - ./migrations:/migrations:ro
-    command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/001_init.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/002_operations.sql"]
+    command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/001_init.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/002_operations.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/003_membership_security.sql"]
     restart: "no"
   app:
     build: .

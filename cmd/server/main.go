@@ -79,6 +79,7 @@ func main() {
 	if err = srv.Shutdown(ctx); err != nil {
 		logger.Error("graceful shutdown", "error", err)
 	}
+	app.Wait()
 }
 
 func env(key, fallback string) string {

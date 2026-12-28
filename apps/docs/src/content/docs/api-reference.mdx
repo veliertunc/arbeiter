@@ -22,6 +22,13 @@ All endpoints use JSON. Authenticated requests send the `session` cookie. The RE
 | GET, POST | `/v1/organizations` | List or create organizations |
 | DELETE | `/v1/organizations/{org}` | Delete an organization (owner only) |
 | GET | `/v1/organizations/{org}/members` | List members |
-| PUT, DELETE | `/v1/organizations/{org}/members/{user}` | Manage a membership |
+| PUT | `/v1/organizations/{org}/members/{user}` | Change a role (200), or invite a non-member (202) |
+| DELETE | `/v1/organizations/{org}/members/{user}` | Remove a member, or leave |
+| POST | `/v1/organizations/{org}/transfer` | Make another member the owner (owner only, password required) |
+| GET | `/v1/organizations/{org}/invitations` | List pending invitations (admin or owner) |
+| DELETE | `/v1/organizations/{org}/invitations/{user}` | Cancel an invitation |
+| GET | `/v1/invitations` | List invitations addressed to the current user |
+| POST | `/v1/invitations/{org}/accept` | Accept an invitation |
+| DELETE | `/v1/invitations/{org}` | Decline an invitation |
 
 The local API base URL is `http://localhost:8080`. Production must use HTTPS.

@@ -2,14 +2,14 @@
 
 A Go/PostgreSQL authentication and user-management API foundation. It provides password sign-up/sign-in, opaque server-side sessions in HttpOnly cookies, email verification and password-reset tokens, profile and account lifecycle management, organizations, membership roles, session controls, PostgreSQL-backed throttling, and audit events.
 
-This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, invitations, tenant-specific domains, hosted frontend components, and billing are not implemented. Review authorization rules and configure monitoring, encrypted backups, and retention before launch.
+This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, emailed invitations, tenant-specific domains, hosted frontend components, and billing are not implemented. Review authorization rules and configure monitoring, encrypted backups, and retention before launch.
 
 ## Code layout
 
 - `app.go` wires configuration, routes, middleware, and authentication context.
 - `authentication.go`, `users.go`, and `sessions.go` handle sign-in/sign-up, user CRUD, and session lifecycle respectively.
 - `email.go`, `action_tokens.go`, and `mailer.go` separate verification/reset endpoints, token persistence, and SMTP transport.
-- `organizations.go` contains organization and membership operations; `rate_limit.go` and `audit.go` own abuse controls and audit writes.
+- `organizations.go` and `invitations.go` contain organization, membership, and invitation operations; `rate_limit.go` and `audit.go` own abuse controls and audit writes.
 - `http.go` and `security.go` contain shared request/response and cryptographic/validation helpers.
 - `test/unit/` contains black-box unit tests for configuration and exported validation policies.
 - `test/integration/` contains PostgreSQL API integration suites split by authentication, users, sessions, email, organizations, and rate limiting.
@@ -17,7 +17,7 @@ This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, in
 
 ## Language SDKs
 
-Each SDK wraps the same cookie-session REST API: account sign-up/sign-in, profile and account lifecycle, sessions, email verification/password reset, organizations, and membership management. Reuse a client instance to retain its session. Browser JavaScript uses credentialed requests so the browser can manage the HttpOnly cookie; server-side clients keep the cookie in the client instance.
+Each SDK wraps the same cookie-session REST API: account sign-up/sign-in, profile and account lifecycle, sessions, email verification/password reset, organizations, and membership management. Invitation and ownership-transfer methods are currently in the JavaScript SDK only. Reuse a client instance to retain its session. Browser JavaScript uses credentialed requests so the browser can manage the HttpOnly cookie; server-side clients keep the cookie in the client instance.
 
 - JavaScript: `cd sdk/js && npm test` (Node.js 20+; no runtime dependencies).
 - Python: `python -m unittest discover -s sdk/test/py -p 'test_*.py'` (Python 3.10+; standard library).
@@ -34,7 +34,7 @@ The frontend workspace contains five deployable apps:
 - `apps/api/`: React/Vite API console with a tRPC server. It forwards each browser session to the Go API through the JavaScript SDK.
 - `apps/blog/`: Astro journal with a landing page and article routes.
 - `apps/docs/`: Astro Starlight API and SDK documentation.
-- `apps/web/`: Next.js product site with a sign-in demo powered by the JavaScript SDK.
+- `apps/web/`: Next.js product site and account front end powered by the JavaScript SDK: sign-up, sign-in, email verification and password reset pages, plus a dashboard for the profile, sessions, organizations, and members.
 - `apps/mobile/`: Expo iOS/Android sign-in and account screen. The SDK uses Expo SecureStore to persist the session cookie.
 - `apps/esp32/`: ESP-IDF ESP32 touchscreen user manager using LVGL 9, ILI9341/XPT2046, and SQLite on `/sdcard/app.db`.
 - `apps/stm32/nucleo-f746zg/`: NUCLEO-F746ZG C firmware demo sending verified HTTPS auth requests over RJ45 Ethernet using lwIP, mbedTLS, CMSIS GPIO drivers, and FreeRTOS; see its README for CubeIDE setup and C SDK portability notes.
@@ -51,7 +51,7 @@ npm run dev:web
 npm run dev:mobile
 ```
 
-Each command runs one app; use separate terminals for apps you want open together. The API console uses `apps/api/.env` (`AUTH_API_URL`, default `http://localhost:8080`); copy its `.env.example` as a starting point. The Next.js app reads `NEXT_PUBLIC_AUTH_API_URL`. Expo reads `EXPO_PUBLIC_AUTH_API_URL`; on an Android emulator use `http://10.0.2.2:8080`, and on a physical phone use the computer's LAN address. For browser sign-in on the web app, configure the Go API's `APP_ORIGIN` to the web app origin.
+Each command runs one app; use separate terminals for apps you want open together. The API console uses `apps/api/.env` (`AUTH_API_URL`, default `http://localhost:8080`); copy its `.env.example` as a starting point. The Next.js app reads `NEXT_PUBLIC_AUTH_API_URL`. Expo reads `EXPO_PUBLIC_AUTH_API_URL`; on an Android emulator use `http://10.0.2.2:8080`, and on a physical phone use the computer's LAN address. For browser sign-in on the web app, configure the Go API's `APP_ORIGIN` to the web app origin (`http://localhost:3000` locally). Verification and reset emails link to pages on that origin. The API accepts one browser origin.
 
 The ESP32 app is built separately with ESP-IDF. See `apps/esp32/README.md` for TFT/SD wiring, menuconfig settings, and the local SQLite database behavior.
 
@@ -61,7 +61,8 @@ Local app addresses are API console `http://localhost:5173`, blog `http://localh
 
 1. Copy `.env.example` to `.env`. Set unique random `TOKEN_PEPPER` and `POSTGRES_PASSWORD` values and real SMTP settings. Use hex or URL-safe database password characters. `APP_ORIGIN` must be the public frontend origin that consumes verification/reset links.
 2. Run `docker compose up --build`.
-3. The API listens on `127.0.0.1:8080`. Compose uses development mode for its private local database. Put an HTTPS reverse proxy in front before production use.
+3. Organizations need a verified email. Without working SMTP, verify a local account by hand: `docker compose exec db psql -U auth -d auth -c "UPDATE users SET email_verified=true WHERE email='you@example.com'"`.
+4. The API listens on `127.0.0.1:8080`. Compose uses development mode for its private local database. Put an HTTPS reverse proxy in front before production use.
 
 The migration service applies the numbered SQL files on startup. They are idempotent, but use a migration runner with recorded versions for future schema changes. Back up PostgreSQL regularly, test restoration, and store production secrets in a secrets manager.
 
@@ -101,15 +102,22 @@ All request and response bodies use JSON. The `session` cookie is HttpOnly, Same
 | `GET`, `POST`   | `/v1/organizations`                      | List/create organization (`name`, `slug`)                                          |
 | `DELETE`        | `/v1/organizations/{org}`                | Soft-delete organization (owner only)                                              |
 | `GET`           | `/v1/organizations/{org}/members`        | List members                                                                       |
-| `PUT`, `DELETE` | `/v1/organizations/{org}/members/{user}` | Manage membership (admin/owner; only owner grants admin)                           |
+| `PUT`           | `/v1/organizations/{org}/members/{user}` | Change a role, or invite a non-member (only the owner manages admins)              |
+| `DELETE`        | `/v1/organizations/{org}/members/{user}` | Remove a member, or leave the organization                                         |
+| `POST`          | `/v1/organizations/{org}/transfer`       | Transfer ownership (`user_id`, `password`; owner only)                             |
+| `GET`           | `/v1/organizations/{org}/invitations`    | List pending invitations                                                           |
+| `DELETE`        | `/v1/organizations/{org}/invitations/{user}` | Cancel an invitation                                                               |
+| `GET`           | `/v1/invitations`                        | List the current user's invitations                                                |
+| `POST`          | `/v1/invitations/{org}/accept`           | Accept an invitation                                                               |
+| `DELETE`        | `/v1/invitations/{org}`                  | Decline an invitation                                                              |
 
-Passwords require at least 12 bytes and are capped at bcrypt's 72-byte limit. Action tokens expire after 30 minutes and are single-use. Password reset revokes all active sessions. Reset requests return the same response whether or not an account exists. Account deletion scrubs personal information, revokes sessions/action tokens, and disables the account.
+Passwords require at least 12 bytes and are capped at bcrypt's 72-byte limit. Action tokens expire after 30 minutes and are single-use. Password reset revokes all active sessions and marks the email as verified. Creating, joining, or managing organizations requires a verified email. Reset requests return the same response whether or not an account exists. Account deletion scrubs personal information, revokes sessions/action tokens, and disables the account.
 
 ## Verification and CI
 
 - `go test ./...` runs unit tests from `test/unit/` and the domain suites from `test/integration/`. PostgreSQL integration coverage runs when `AUTH_TEST_DATABASE_URL` points to a disposable database; each suite creates and drops an isolated schema.
 - CI runs `go vet`, race-enabled tests, and `govulncheck` with PostgreSQL. Dependabot checks Go modules and GitHub Actions weekly.
-- PostgreSQL-backed limits currently allow 10 sign-ins and 5 sign-ups/reset/verification requests per client IP per minute. Other known API paths have a higher limit. Limits fail closed if the rate-limit store is unavailable. Old limit buckets are removed hourly.
+- PostgreSQL-backed limits currently allow 10 sign-ins and 5 sign-ups/reset/verification requests per client IP per minute. Password attempts are also limited to 20 per email in 15 minutes, and reset emails to 3 per account in 15 minutes, across all IPs. Other known API paths have a higher limit. Limits fail closed if the rate-limit store is unavailable. Old limit buckets are removed hourly.
 - Audit events are stored without request payloads or credentials. Export them to a protected append-only system and configure an explicit retention period.
 
 ## Operations and security
@@ -118,7 +126,7 @@ Passwords require at least 12 bytes and are capped at bcrypt's 72-byte limit. Ac
 - Set `TRUSTED_PROXY_CIDRS` only to known proxy networks; configure those proxies to sanitize forwarded headers.
 - Configure authenticated SMTP with STARTTLS and monitor delivery failures. Tokens are stored hashed, never returned by the API, and never logged.
 - Restrict database credentials to this service, require TLS for remote PostgreSQL, rotate credentials, and use encrypted backups.
-- Organization owners cannot be demoted or removed. Only owners can grant admin. Account deletion is blocked until organization ownership has been transferred or the organization deleted.
+- Organization owners cannot be demoted or removed. Only owners can grant, change, or remove admins. Account deletion is blocked until organization ownership has been transferred or the organization deleted.
 - Production startup requires secure cookies, HTTPS `APP_ORIGIN`, SMTP configuration, and PostgreSQL `sslmode=verify-full`.
 
 Dependency downloads require Go module proxy access. The workspace network restrictions prevented downloading dependencies here, so the local build could not be confirmed; CI performs compilation, tests, and vulnerability scanning after the changes are pushed.
