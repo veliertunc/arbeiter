@@ -3,6 +3,7 @@ import starlight from "@astrojs/starlight";
 
 export default defineConfig({
   site: "https://docs.arbeiter.dev",
+  redirects: { "/": "/getting-started/" },
   integrations: [starlight({
     title: "Arbeiter Auth",
     description: "API and SDK documentation for Arbeiter Auth.",
