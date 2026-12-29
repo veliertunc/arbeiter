@@ -48,10 +48,20 @@ export class AuthClient {
   // BEGIN GENERATED ENDPOINTS: do not edit; run `go run ./cmd/sdkgen` in apps/backend
   signUp(email, password, name = undefined) { return this.request("POST", "/v1/sign-up", { email, password, ...(name === undefined ? {} : { name: name }) }); }
   signIn(email, password) { return this.request("POST", "/v1/sign-in", { email, password }); }
+  listAuthMethods() { return this.request("GET", "/v1/auth/methods"); }
+  signUpWithUsername(username, password, name = undefined) { return this.request("POST", "/v1/username/sign-up", { username, password, ...(name === undefined ? {} : { name: name }) }); }
+  signInWithUsername(username, password) { return this.request("POST", "/v1/username/sign-in", { username, password }); }
+  requestPhoneCode(phone) { return this.request("POST", "/v1/phone/code", { phone }); }
+  verifyPhoneCode(phone, code, name = undefined) { return this.request("POST", "/v1/phone/verify", { phone, code, ...(name === undefined ? {} : { name: name }) }); }
+  startOauth(provider, platform = undefined) { return this.request("POST", `/v1/oauth/${encodeURIComponent(provider)}/start`, { ...(platform === undefined ? {} : { platform: platform }) }); }
+  completeOauth(code, verifier) { return this.request("POST", "/v1/oauth/complete", { code, verifier }); }
+  createWalletChallenge(wallet, address) { return this.request("POST", "/v1/wallet/challenge", { wallet, address }); }
+  verifyWallet(challengeID, signature) { return this.request("POST", "/v1/wallet/verify", { challenge_id: challengeID, signature }); }
   signOut() { return this.request("POST", "/v1/sign-out", {}); }
   me() { return this.request("GET", "/v1/me"); }
   updateMe(name) { return this.request("PATCH", "/v1/me", { name }); }
   deleteAccount(password) { return this.request("DELETE", "/v1/me", { password }); }
+  setEmail(email, password = undefined) { return this.request("POST", "/v1/me/email", { email, ...(password === undefined ? {} : { password: password }) }); }
   listSessions() { return this.request("GET", "/v1/sessions"); }
   revokeSession(sessionID) { return this.request("DELETE", `/v1/sessions/${encodeURIComponent(sessionID)}`); }
   requestEmailVerification() { return this.request("POST", "/v1/email/verification", {}); }

@@ -60,6 +60,57 @@ impl AuthClient {
         self.request(Method::POST, "/v1/sign-in", Some(json!({"email": email, "password": password})))
     }
 
+    /// List the optional sign-up methods this server has enabled.
+    pub fn list_auth_methods(&self) -> Result<Option<Value>, AuthError> {
+        self.request(Method::GET, "/v1/auth/methods", None)
+    }
+
+    /// Create an account with a username and sign in.
+    pub fn sign_up_with_username(&self, username: &str, password: &str, name: Option<&str>) -> Result<Option<Value>, AuthError> {
+        let mut body = json!({"username": username, "password": password});
+        if let Some(name) = name { body["name"] = json!(name); }
+        self.request(Method::POST, "/v1/username/sign-up", Some(body))
+    }
+
+    /// Sign in with a username.
+    pub fn sign_in_with_username(&self, username: &str, password: &str) -> Result<Option<Value>, AuthError> {
+        self.request(Method::POST, "/v1/username/sign-in", Some(json!({"username": username, "password": password})))
+    }
+
+    /// Text a sign-in code to a phone number.
+    pub fn request_phone_code(&self, phone: &str) -> Result<Option<Value>, AuthError> {
+        self.request(Method::POST, "/v1/phone/code", Some(json!({"phone": phone})))
+    }
+
+    /// Sign in with a texted code, creating the account the first time.
+    pub fn verify_phone_code(&self, phone: &str, code: &str, name: Option<&str>) -> Result<Option<Value>, AuthError> {
+        let mut body = json!({"phone": phone, "code": code});
+        if let Some(name) = name { body["name"] = json!(name); }
+        self.request(Method::POST, "/v1/phone/verify", Some(body))
+    }
+
+    /// Start a social sign-in and get the address to open.
+    pub fn start_oauth(&self, provider: &str, platform: Option<&str>) -> Result<Option<Value>, AuthError> {
+        let mut body = json!({});
+        if let Some(platform) = platform { body["platform"] = json!(platform); }
+        self.request(Method::POST, &format!("/v1/oauth/{}/start", segment(provider)), Some(body))
+    }
+
+    /// Finish a social sign-in, creating the account the first time.
+    pub fn complete_oauth(&self, code: &str, verifier: &str) -> Result<Option<Value>, AuthError> {
+        self.request(Method::POST, "/v1/oauth/complete", Some(json!({"code": code, "verifier": verifier})))
+    }
+
+    /// Get the message a wallet must sign.
+    pub fn create_wallet_challenge(&self, wallet: &str, address: &str) -> Result<Option<Value>, AuthError> {
+        self.request(Method::POST, "/v1/wallet/challenge", Some(json!({"wallet": wallet, "address": address})))
+    }
+
+    /// Sign in with a signed wallet message, creating the account the first time.
+    pub fn verify_wallet(&self, challenge_id: &str, signature: &str) -> Result<Option<Value>, AuthError> {
+        self.request(Method::POST, "/v1/wallet/verify", Some(json!({"challenge_id": challenge_id, "signature": signature})))
+    }
+
     /// Revoke the current session.
     pub fn sign_out(&self) -> Result<Option<Value>, AuthError> {
         self.request(Method::POST, "/v1/sign-out", Some(json!({})))
@@ -75,9 +126,16 @@ impl AuthClient {
         self.request(Method::PATCH, "/v1/me", Some(json!({"name": name})))
     }
 
-    /// Delete the account after password confirmation.
+    /// Delete the account after confirming the password, which is empty for accounts without one.
     pub fn delete_account(&self, password: &str) -> Result<Option<Value>, AuthError> {
         self.request(Method::DELETE, "/v1/me", Some(json!({"password": password})))
+    }
+
+    /// Set the email address of an account that has not verified one, and send a verification email.
+    pub fn set_email(&self, email: &str, password: Option<&str>) -> Result<Option<Value>, AuthError> {
+        let mut body = json!({"email": email});
+        if let Some(password) = password { body["password"] = json!(password); }
+        self.request(Method::POST, "/v1/me/email", Some(body))
     }
 
     /// List the current user's sessions.

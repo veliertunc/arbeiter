@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
@@ -33,7 +34,7 @@ func (a *App) signUp(w http.ResponseWriter, r *http.Request) {
 	}
 	a.audit(r.Context(), id, id, "", "account.created")
 	a.log.Info("account created", "user_id", id)
-	writeJSON(w, 201, identity{ID: id, Email: email, Name: strings.TrimSpace(in.Name), Verified: false})
+	writeJSON(w, 201, identity{ID: id, Email: email, Name: strings.TrimSpace(in.Name), HasPassword: true})
 }
 
 func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
@@ -46,43 +47,60 @@ func (a *App) signIn(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 401, message{"invalid email or password"})
 		return
 	}
-	bucket := a.passwordBucket(email)
+	a.passwordSignIn(w, r, `SELECT id::text,password_hash FROM users WHERE email=$1 AND disabled_at IS NULL`, email, a.passwordBucket(email), in.Password, "invalid email or password")
+}
+
+// passwordSignIn checks a password for the account that query finds by login. A missing account
+// and one without a password answer exactly like a wrong password.
+func (a *App) passwordSignIn(w http.ResponseWriter, r *http.Request, query, login, bucket, password, failure string) {
 	if limited, retry := a.countAttempt(r.Context(), bucket, passwordAttemptLimit, passwordAttemptWindow); limited {
 		tooManyRequests(w, retry)
 		return
 	}
-	var id, hash, name string
-	var verified bool
-	e = a.db.QueryRowContext(r.Context(), `SELECT id::text,password_hash,name,email_verified FROM users WHERE email=$1 AND disabled_at IS NULL`, email).Scan(&id, &hash, &name, &verified)
-	found := e == nil
+	var id string
+	var stored sql.NullString
+	e := a.db.QueryRowContext(r.Context(), query, login).Scan(&id, &stored)
 	if e != nil && !errors.Is(e, sql.ErrNoRows) {
 		a.log.Error("look up account", "error", e)
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
-	if !found {
-		hash = string(a.decoyHash)
+	hash := a.decoyHash
+	if stored.Valid {
+		hash = []byte(stored.String)
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(in.Password)) != nil || !found {
-		writeJSON(w, 401, message{"invalid email or password"})
+	if bcrypt.CompareHashAndPassword(hash, []byte(password)) != nil || !stored.Valid {
+		writeJSON(w, 401, message{failure})
 		return
 	}
 	a.clearAttempts(r.Context(), bucket)
-	token, e := a.newSession(r.Context(), id)
-	if e != nil {
-		a.log.Error("create session", "error", e)
-		writeJSON(w, 500, message{"internal error"})
-		return
-	}
-	setCookie(w, token, a.secure)
-	a.audit(r.Context(), id, id, "", "session.created")
-	writeJSON(w, 200, identity{ID: id, Email: email, Name: name, Verified: verified})
+	a.openSession(w, r, id, false)
 }
 
-// confirmPassword re-checks the signed-in user's password before a sensitive action.
-func (a *App) confirmPassword(w http.ResponseWriter, r *http.Request, password string) bool {
+// recentSignIn is how long after signing in an account without a password may confirm sensitive actions.
+const recentSignIn = 10 * time.Minute
+
+// confirmIdentity re-checks the signed-in user before a sensitive action: by password, or by a
+// recent sign-in when the account has none.
+func (a *App) confirmIdentity(w http.ResponseWriter, r *http.Request, password string) bool {
 	u := current(r)
-	bucket := a.passwordBucket(u.Email)
+	if !u.HasPassword {
+		var recent bool
+		e := a.db.QueryRowContext(r.Context(), `SELECT created_at>now()-make_interval(secs=>$2) FROM sessions WHERE id=$1`, r.Context().Value(sessionKey), recentSignIn.Seconds()).Scan(&recent)
+		if e != nil {
+			writeJSON(w, 500, message{"internal error"})
+			return false
+		}
+		if !recent {
+			writeJSON(w, 403, message{"sign out and in again, then retry within 10 minutes"})
+		}
+		return recent
+	}
+	login := u.Email
+	if login == "" {
+		login = "@" + u.Username
+	}
+	bucket := a.passwordBucket(login)
 	if limited, retry := a.countAttempt(r.Context(), bucket, passwordAttemptLimit, passwordAttemptWindow); limited {
 		tooManyRequests(w, retry)
 		return false

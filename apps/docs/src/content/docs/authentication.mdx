@@ -15,6 +15,48 @@ const user = await auth.me();
 
 Sign-in returns an HttpOnly `session` cookie. Do not read or store this cookie from browser JavaScript. Use the SDK's credential mode and send requests to the configured API origin.
 
+## Other ways to sign up
+
+Servers can also allow usernames, phone numbers, social accounts, and wallets. Ask which ones are enabled, and show only those:
+
+```js
+const { username, phone, oauth, wallets } = await auth.listAuthMethods();
+```
+
+Each method below signs the person in, and creates the account the first time.
+
+```js
+// Username
+await auth.signUpWithUsername("ada", password);
+await auth.signInWithUsername("ada", password);
+
+// Phone
+await auth.requestPhoneCode("+14155550123");
+await auth.verifyPhoneCode("+14155550123", code);
+```
+
+**Social accounts** take two steps. Keep the verifier in the client that started the sign-in:
+
+```js
+const { authorization_url, verifier } = await auth.startOauth("google");
+sessionStorage.setItem("verifier", verifier);
+location.assign(authorization_url);
+
+// Later, on <APP_ORIGIN>/oauth/callback?code=...
+await auth.completeOauth(code, sessionStorage.getItem("verifier"));
+```
+
+If the sign-in fails, the page receives `error` instead of `code`: `access_denied`, `expired`, or `provider_error`.
+
+**Wallets** sign a message from the server. Send the signature as hexadecimal for Ethereum wallets, or base64 for Solana:
+
+```js
+const { challenge_id, message } = await auth.createWalletChallenge("metamask", address);
+await auth.verifyWallet(challenge_id, signature);
+```
+
+Accounts created this way may have no email address or password; `me()` returns an empty `email` and `has_password: false`. Add an address with `auth.setEmail(email, password)`. A social sign-in whose email already belongs to another account returns 409 and never joins the two.
+
 ## Verification and recovery
 
 Use `auth.requestEmailVerification()` and then `auth.verifyEmail(token)`. Password recovery uses `auth.requestPasswordReset(email)` followed by `auth.resetPassword(token, newPassword)`. Reset revokes active sessions and verifies the address, because the token arrived by email.

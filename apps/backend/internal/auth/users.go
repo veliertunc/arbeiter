@@ -13,6 +13,10 @@ type identity struct {
 	Email    string `json:"email"`
 	Name     string `json:"name,omitempty"`
 	Verified bool   `json:"email_verified"`
+	Username string `json:"username,omitempty"`
+	Phone    string `json:"phone,omitempty"`
+	// HasPassword is false for accounts that only use a phone, social account, or wallet.
+	HasPassword bool `json:"has_password"`
 }
 
 func (a *App) me(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, current(r)) }
@@ -43,7 +47,7 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := current(r)
-	if !a.confirmPassword(w, r, in.Password) {
+	if !a.confirmIdentity(w, r, in.Password) {
 		return
 	}
 	retiredPassword, err := randomToken(48)
@@ -62,7 +66,7 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(r.Context(), `UPDATE users SET email='deleted+'||id::text||'@invalid.local',name='',password_hash=$1,disabled_at=now(),updated_at=now() WHERE id=$2`, string(retiredHash), u.ID); err != nil {
+	if _, err = tx.ExecContext(r.Context(), `UPDATE users SET email='deleted+'||id::text||'@invalid.local',name='',username=NULL,phone=NULL,password_hash=$1,disabled_at=now(),updated_at=now() WHERE id=$2`, string(retiredHash), u.ID); err != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}
@@ -77,6 +81,10 @@ func (a *App) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err = tx.ExecContext(r.Context(), `UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL`, u.ID); err != nil {
+		writeJSON(w, 500, message{"internal error"})
+		return
+	}
+	if _, err = tx.ExecContext(r.Context(), `DELETE FROM user_identities WHERE user_id=$1`, u.ID); err != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
 	}

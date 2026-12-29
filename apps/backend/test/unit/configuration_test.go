@@ -51,6 +51,30 @@ func TestNewProductionConfigurationValidation(t *testing.T) {
 	}
 }
 
+func TestSignUpMethodConfiguration(t *testing.T) {
+	for name, settings := range map[string]map[string]string{
+		"OAuth secret missing":     {"PUBLIC_API_URL": "https://api.example.test", "OAUTH_GOOGLE_CLIENT_ID": "id"},
+		"OAuth without public URL": {"OAUTH_GOOGLE_CLIENT_ID": "id", "OAUTH_GOOGLE_CLIENT_SECRET": "secret"},
+		"incomplete Apple key":     {"PUBLIC_API_URL": "https://api.example.test", "OAUTH_APPLE_CLIENT_ID": "id", "OAUTH_APPLE_TEAM_ID": "team"},
+		"malformed Apple key":      {"PUBLIC_API_URL": "https://api.example.test", "OAUTH_APPLE_CLIENT_ID": "id", "OAUTH_APPLE_TEAM_ID": "team", "OAUTH_APPLE_KEY_ID": "key", "OAUTH_APPLE_PRIVATE_KEY": "not a key"},
+		"incomplete Twilio":        {"TWILIO_ACCOUNT_SID": "AC1"},
+		"unknown wallet":           {"WALLET_PROVIDERS": "metamask,unknown"},
+		"base without RPC":         {"WALLET_PROVIDERS": "base"},
+		"wallet without origin":    {"WALLET_PROVIDERS": "metamask", "APP_ORIGIN": ""},
+		"web native redirect":      {"NATIVE_REDIRECT_URL": "http://example.test"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setDevelopmentConfig(t)
+			for key, value := range settings {
+				t.Setenv(key, value)
+			}
+			if _, err := authsvc.New(nil, nil); err == nil {
+				t.Fatal("invalid configuration accepted")
+			}
+		})
+	}
+}
+
 func TestLivenessResponseAndSecurityHeaders(t *testing.T) {
 	setDevelopmentConfig(t)
 	app, err := authsvc.New(nil, nil)

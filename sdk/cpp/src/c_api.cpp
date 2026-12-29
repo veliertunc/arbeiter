@@ -44,6 +44,33 @@ char *arbeiter_auth_sign_up(arbeiter_auth_client *client, const char *email, con
 char *arbeiter_auth_sign_in(arbeiter_auth_client *client, const char *email, const char *password) {
     return invoke(client, [&] { return client->sdk.sign_in(text(email), text(password)); });
 }
+char *arbeiter_auth_list_auth_methods(arbeiter_auth_client *client) {
+    return invoke(client, [&] { return client->sdk.list_auth_methods(); });
+}
+char *arbeiter_auth_sign_up_with_username(arbeiter_auth_client *client, const char *username, const char *password, const char *name) {
+    return invoke(client, [&] { return client->sdk.sign_up_with_username(text(username), text(password), text(name)); });
+}
+char *arbeiter_auth_sign_in_with_username(arbeiter_auth_client *client, const char *username, const char *password) {
+    return invoke(client, [&] { return client->sdk.sign_in_with_username(text(username), text(password)); });
+}
+char *arbeiter_auth_request_phone_code(arbeiter_auth_client *client, const char *phone) {
+    return invoke(client, [&] { return client->sdk.request_phone_code(text(phone)); });
+}
+char *arbeiter_auth_verify_phone_code(arbeiter_auth_client *client, const char *phone, const char *code, const char *name) {
+    return invoke(client, [&] { return client->sdk.verify_phone_code(text(phone), text(code), text(name)); });
+}
+char *arbeiter_auth_start_oauth(arbeiter_auth_client *client, const char *provider, const char *platform) {
+    return invoke(client, [&] { return client->sdk.start_oauth(text(provider), text(platform)); });
+}
+char *arbeiter_auth_complete_oauth(arbeiter_auth_client *client, const char *code, const char *verifier) {
+    return invoke(client, [&] { return client->sdk.complete_oauth(text(code), text(verifier)); });
+}
+char *arbeiter_auth_create_wallet_challenge(arbeiter_auth_client *client, const char *wallet, const char *address) {
+    return invoke(client, [&] { return client->sdk.create_wallet_challenge(text(wallet), text(address)); });
+}
+char *arbeiter_auth_verify_wallet(arbeiter_auth_client *client, const char *challenge_id, const char *signature) {
+    return invoke(client, [&] { return client->sdk.verify_wallet(text(challenge_id), text(signature)); });
+}
 char *arbeiter_auth_sign_out(arbeiter_auth_client *client) {
     return invoke(client, [&] { return client->sdk.sign_out(); });
 }
@@ -55,6 +82,9 @@ char *arbeiter_auth_update_me(arbeiter_auth_client *client, const char *name) {
 }
 char *arbeiter_auth_delete_account(arbeiter_auth_client *client, const char *password) {
     return invoke(client, [&] { return client->sdk.delete_account(text(password)); });
+}
+char *arbeiter_auth_set_email(arbeiter_auth_client *client, const char *email, const char *password) {
+    return invoke(client, [&] { return client->sdk.set_email(text(email), text(password)); });
 }
 char *arbeiter_auth_list_sessions(arbeiter_auth_client *client) {
     return invoke(client, [&] { return client->sdk.list_sessions(); });

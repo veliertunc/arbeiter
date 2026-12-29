@@ -46,14 +46,34 @@ public:
     nlohmann::json sign_up(const std::string& email, const std::string& password, const std::string& name = {});
     /// Authenticate and create a session.
     nlohmann::json sign_in(const std::string& email, const std::string& password);
+    /// List the optional sign-up methods this server has enabled.
+    nlohmann::json list_auth_methods();
+    /// Create an account with a username and sign in. An empty name is omitted.
+    nlohmann::json sign_up_with_username(const std::string& username, const std::string& password, const std::string& name = {});
+    /// Sign in with a username.
+    nlohmann::json sign_in_with_username(const std::string& username, const std::string& password);
+    /// Text a sign-in code to a phone number.
+    nlohmann::json request_phone_code(const std::string& phone);
+    /// Sign in with a texted code, creating the account the first time. An empty name is omitted.
+    nlohmann::json verify_phone_code(const std::string& phone, const std::string& code, const std::string& name = {});
+    /// Start a social sign-in and get the address to open. An empty platform is omitted.
+    nlohmann::json start_oauth(const std::string& provider, const std::string& platform = {});
+    /// Finish a social sign-in, creating the account the first time.
+    nlohmann::json complete_oauth(const std::string& code, const std::string& verifier);
+    /// Get the message a wallet must sign.
+    nlohmann::json create_wallet_challenge(const std::string& wallet, const std::string& address);
+    /// Sign in with a signed wallet message, creating the account the first time.
+    nlohmann::json verify_wallet(const std::string& challenge_id, const std::string& signature);
     /// Revoke the current session.
     nlohmann::json sign_out();
     /// Read the current user.
     nlohmann::json me();
     /// Update the current profile.
     nlohmann::json update_me(const std::string& name);
-    /// Delete the account after password confirmation.
+    /// Delete the account after confirming the password, which is empty for accounts without one.
     nlohmann::json delete_account(const std::string& password);
+    /// Set the email address of an account that has not verified one, and send a verification email. An empty password is omitted.
+    nlohmann::json set_email(const std::string& email, const std::string& password = {});
     /// List the current user's sessions.
     nlohmann::json list_sessions();
     /// Revoke a session.

@@ -12,14 +12,15 @@ func (a *App) issueActionToken(ctx context.Context, userID, purpose string) erro
 		return e
 	}
 	var email string
-	if e = a.db.QueryRowContext(ctx, `SELECT email FROM users WHERE id=$1`, userID).Scan(&email); e != nil {
-		return e
-	}
 	tx, e := a.db.BeginTx(ctx, nil)
 	if e != nil {
 		return e
 	}
 	defer tx.Rollback()
+	// The lock keeps the address from changing before the token for it is stored.
+	if e = tx.QueryRowContext(ctx, `SELECT email FROM users WHERE id=$1 FOR UPDATE`, userID).Scan(&email); e != nil {
+		return e
+	}
 	_, e = tx.ExecContext(ctx, `UPDATE action_tokens SET consumed_at=now() WHERE user_id=$1 AND purpose=$2 AND consumed_at IS NULL`, userID, purpose)
 	if e != nil {
 		return e

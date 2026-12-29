@@ -1,5 +1,5 @@
 import { createAuthClient } from "./authClient";
-import type { Invitation, Member, Organization, PendingInvitation, Role, Session, User } from "../types";
+import type { AuthMethods, Invitation, Member, Organization, PendingInvitation, Role, Session, User } from "../types";
 
 const client = createAuthClient();
 
@@ -7,6 +7,16 @@ const client = createAuthClient();
 export const api = {
   signUp: (email: string, password: string, name: string) => client.signUp(email, password, name) as Promise<User>,
   signIn: (email: string, password: string) => client.signIn(email, password) as Promise<User>,
+  authMethods: () => client.listAuthMethods() as Promise<AuthMethods>,
+  signUpWithUsername: (username: string, password: string) => client.signUpWithUsername(username, password) as Promise<User>,
+  signInWithUsername: (username: string, password: string) => client.signInWithUsername(username, password) as Promise<User>,
+  requestPhoneCode: (phone: string) => client.requestPhoneCode(phone),
+  verifyPhoneCode: (phone: string, code: string) => client.verifyPhoneCode(phone, code) as Promise<User>,
+  startOAuth: (provider: string) => client.startOauth(provider) as Promise<{ authorization_url: string; verifier: string }>,
+  completeOAuth: (code: string, verifier: string) => client.completeOauth(code, verifier) as Promise<User>,
+  walletChallenge: (wallet: string, address: string) => client.createWalletChallenge(wallet, address) as Promise<{ challenge_id: string; message: string }>,
+  verifyWallet: (challenge: string, signature: string) => client.verifyWallet(challenge, signature) as Promise<User>,
+  setEmail: (email: string, password?: string) => client.setEmail(email, password) as Promise<User>,
   signOut: () => client.signOut(),
   me: () => client.me() as Promise<User>,
   updateName: (name: string) => client.updateMe(name) as Promise<User>,

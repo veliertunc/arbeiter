@@ -22,13 +22,17 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - ./apps/backend/migrations:/migrations:ro
-    command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/001_init.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/002_operations.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/003_membership_security.sql"]
+    command: ["sh", "-c", "psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/001_init.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/002_operations.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/003_membership_security.sql && psql -v ON_ERROR_STOP=1 -h db -U auth -d auth -f /migrations/004_sign_up_methods.sql"]
     restart: "no"
   backend:
     build: ./apps/backend
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # Passes on the optional sign-up settings, such as OAUTH_GOOGLE_CLIENT_ID.
+    env_file:
+      - path: .env
+        required: false
     environment:
       APP_ENV: development
       DATABASE_URL: postgres://auth:${POSTGRES_PASSWORD}@db:5432/auth?sslmode=disable
@@ -36,6 +40,7 @@ services:
       # Must match the address people open the web app at.
       APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN}
       COOKIE_SECURE: "true"
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:${API_PORT:-8080}}
       SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_FROM: ${SMTP_FROM:?set SMTP_FROM}

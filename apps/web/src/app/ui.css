@@ -93,3 +93,15 @@
   .dash-main { padding: 24px 16px; }
   .ui-callout { flex-direction: column; align-items: flex-start; }
 }
+
+.auth-switch { display: flex; gap: 4px; padding: 4px; margin-bottom: 20px; background: #f3f4f8; border-radius: 10px; }
+.auth-switch button { flex: 1; min-height: 34px; border: 0; border-radius: 7px; background: none; color: var(--text); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+.auth-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px #1a243426; }
+.auth-providers { display: grid; gap: 14px; margin-top: 22px; }
+.auth-providers > [aria-live]:empty { display: none; }
+.auth-or { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.auth-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.auth-grid .ui-button { padding: 0 8px; }
+.auth-more { justify-self: center; padding: 4px; border: 0; background: none; color: var(--purple); font: 600 14px 'DM Sans', sans-serif; cursor: pointer; }
+.auth-more:hover { text-decoration: underline; }

@@ -17,14 +17,34 @@ void arbeiter_auth_string_free(char *value);
 char *arbeiter_auth_sign_up(arbeiter_auth_client *client, const char *email, const char *password, const char *name);
 /* Authenticate and create a session. */
 char *arbeiter_auth_sign_in(arbeiter_auth_client *client, const char *email, const char *password);
+/* List the optional sign-up methods this server has enabled. */
+char *arbeiter_auth_list_auth_methods(arbeiter_auth_client *client);
+/* Create an account with a username and sign in. A NULL or empty name is omitted. */
+char *arbeiter_auth_sign_up_with_username(arbeiter_auth_client *client, const char *username, const char *password, const char *name);
+/* Sign in with a username. */
+char *arbeiter_auth_sign_in_with_username(arbeiter_auth_client *client, const char *username, const char *password);
+/* Text a sign-in code to a phone number. */
+char *arbeiter_auth_request_phone_code(arbeiter_auth_client *client, const char *phone);
+/* Sign in with a texted code, creating the account the first time. A NULL or empty name is omitted. */
+char *arbeiter_auth_verify_phone_code(arbeiter_auth_client *client, const char *phone, const char *code, const char *name);
+/* Start a social sign-in and get the address to open. A NULL or empty platform is omitted. */
+char *arbeiter_auth_start_oauth(arbeiter_auth_client *client, const char *provider, const char *platform);
+/* Finish a social sign-in, creating the account the first time. */
+char *arbeiter_auth_complete_oauth(arbeiter_auth_client *client, const char *code, const char *verifier);
+/* Get the message a wallet must sign. */
+char *arbeiter_auth_create_wallet_challenge(arbeiter_auth_client *client, const char *wallet, const char *address);
+/* Sign in with a signed wallet message, creating the account the first time. */
+char *arbeiter_auth_verify_wallet(arbeiter_auth_client *client, const char *challenge_id, const char *signature);
 /* Revoke the current session. */
 char *arbeiter_auth_sign_out(arbeiter_auth_client *client);
 /* Read the current user. */
 char *arbeiter_auth_me(arbeiter_auth_client *client);
 /* Update the current profile. */
 char *arbeiter_auth_update_me(arbeiter_auth_client *client, const char *name);
-/* Delete the account after password confirmation. */
+/* Delete the account after confirming the password, which is empty for accounts without one. */
 char *arbeiter_auth_delete_account(arbeiter_auth_client *client, const char *password);
+/* Set the email address of an account that has not verified one, and send a verification email. A NULL or empty password is omitted. */
+char *arbeiter_auth_set_email(arbeiter_auth_client *client, const char *email, const char *password);
 /* List the current user's sessions. */
 char *arbeiter_auth_list_sessions(arbeiter_auth_client *client);
 /* Revoke a session. */

@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { errorMessage } from "../../lib/errors";
 import { passwordProblem } from "../../lib/validation";
 import { Button, Field, Notice } from "../ui/controls";
+import { AuthMethods } from "./AuthMethods";
 import { AuthShell } from "./AuthShell";
 
 export function SignUpForm() {
@@ -40,12 +41,12 @@ export function SignUpForm() {
   };
 
   return <AuthShell title="Create your account" description="Set up your profile, then create or join an organization." footer={<>Already have an account? <Link href="/sign-in">Sign in</Link></>}>
-    <form onSubmit={submit}>
+    <AuthMethods mode="sign-up"><form onSubmit={submit}>
       <Field label="Name (optional)" autoComplete="name" maxLength={100} value={name} onChange={e => setName(e.target.value)} />
       <Field label="Email address" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
       <Field label="Password" hint="At least 12 characters." type="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)} />
       <Notice value={error ? { tone: "error", text: error } : null} />
       <Button type="submit" busy={busy}>Create account</Button>
-    </form>
+    </form></AuthMethods>
   </AuthShell>;
 }

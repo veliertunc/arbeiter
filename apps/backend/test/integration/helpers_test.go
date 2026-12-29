@@ -32,6 +32,13 @@ type apiResponse struct {
 
 func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) {
 	t.Helper()
+	withConfiguredApp(t, nil, nil, run)
+}
+
+// withConfiguredApp starts the API with extra settings. Requests to outside services go to
+// outside instead of the network.
+func withConfiguredApp(t *testing.T, settings map[string]string, outside http.RoundTripper, run func(*testing.T, *sql.DB, *httptest.Server)) {
+	t.Helper()
 	baseURL := os.Getenv("AUTH_TEST_DATABASE_URL")
 	if baseURL == "" {
 		t.Skip("set AUTH_TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -42,7 +49,7 @@ func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = admin.Close() })
-	schema := fmt.Sprintf("test_%x", time.Now().UnixNano())
+	schema := fmt.Sprintf("test_%d_%x", os.Getpid(), time.Now().UnixNano())
 	if _, err = admin.ExecContext(ctx, `CREATE SCHEMA `+schema); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +66,7 @@ func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	for _, name := range []string{"001_init.sql", "002_operations.sql", "003_membership_security.sql"} {
+	for _, name := range []string{"001_init.sql", "002_operations.sql", "003_membership_security.sql", "004_sign_up_methods.sql"} {
 		contents, e := os.ReadFile(filepath.Join("..", "..", "migrations", name))
 		if e != nil {
 			t.Fatal(e)
@@ -92,9 +99,15 @@ func withTestApp(t *testing.T, run func(*testing.T, *sql.DB, *httptest.Server)) 
 	t.Setenv("SMTP_FROM", "security@example.test")
 	t.Setenv("SMTP_USERNAME", "")
 	t.Setenv("SMTP_PASSWORD", "")
+	for key, value := range settings {
+		t.Setenv(key, value)
+	}
 	app, err := authsvc.New(db, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if outside != nil {
+		app.SetHTTPClient(&http.Client{Transport: outside})
 	}
 	t.Cleanup(app.Wait)
 	server := httptest.NewServer(app.Handler())

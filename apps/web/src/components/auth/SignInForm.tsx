@@ -7,6 +7,7 @@ import { api } from "../../lib/api";
 import { errorMessage } from "../../lib/errors";
 import { safeNext } from "../../lib/validation";
 import { Button, Field, Notice } from "../ui/controls";
+import { AuthMethods } from "./AuthMethods";
 import { AuthShell } from "./AuthShell";
 
 export function SignInForm({ next }: { next?: string }) {
@@ -30,12 +31,12 @@ export function SignInForm({ next }: { next?: string }) {
   };
 
   return <AuthShell title="Sign in" description="Welcome back. Enter your account details." footer={<>New here? <Link href="/sign-up">Create an account</Link></>}>
-    <form onSubmit={submit}>
+    <AuthMethods mode="sign-in" next={next}><form onSubmit={submit}>
       <Field label="Email address" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
       <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
       <Link className="auth-aside" href="/password/forgot">Forgot your password?</Link>
       <Notice value={error ? { tone: "error", text: error } : null} />
       <Button type="submit" busy={busy}>Sign in</Button>
-    </form>
+    </form></AuthMethods>
   </AuthShell>;
 }

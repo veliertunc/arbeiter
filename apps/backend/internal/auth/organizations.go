@@ -143,7 +143,7 @@ func (a *App) listMembers(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, message{"organization not found"})
 		return
 	}
-	rows, e := a.db.QueryContext(r.Context(), `SELECT u.id::text,u.email,u.name,m.role,u.email_verified FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=$1 AND u.disabled_at IS NULL ORDER BY u.created_at`, org)
+	rows, e := a.db.QueryContext(r.Context(), `SELECT u.id::text,COALESCE(u.email,''),u.name,m.role,u.email_verified FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=$1 AND u.disabled_at IS NULL ORDER BY u.created_at`, org)
 	if e != nil {
 		writeJSON(w, 500, message{"internal error"})
 		return
@@ -288,7 +288,7 @@ func (a *App) transferOrg(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, message{"user_id must identify another member"})
 		return
 	}
-	if !a.confirmPassword(w, r, in.Password) {
+	if !a.confirmIdentity(w, r, in.Password) {
 		return
 	}
 	ok := a.changeOrg(w, r, func(tx *sql.Tx, org, role string) (int, string) {

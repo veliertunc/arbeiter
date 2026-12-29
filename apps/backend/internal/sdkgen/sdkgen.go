@@ -126,7 +126,7 @@ func (op operation) bodyArgs(optional bool) []argument {
 	return out
 }
 
-var pathArguments = map[string]string{"org": "organization_id", "user": "user_id", "session": "session_id"}
+var pathArguments = map[string]string{"org": "organization_id", "user": "user_id", "session": "session_id", "provider": "provider"}
 
 var (
 	placeholder = regexp.MustCompile(`\{(\w+)\}`)
