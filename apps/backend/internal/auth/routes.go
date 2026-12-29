@@ -81,10 +81,20 @@ func (a *App) routes() []route {
 	return []route{
 		{Endpoint{"POST", "/v1/sign-up", "sign_up", "Create an account.", signUpRequest{}}, a.signUp},
 		{Endpoint{"POST", "/v1/sign-in", "sign_in", "Authenticate and create a session.", signInRequest{}}, a.signIn},
+		{Endpoint{"GET", "/v1/auth/methods", "list_auth_methods", "List the optional sign-up methods this server has enabled.", nil}, a.listAuthMethods},
+		{Endpoint{"POST", "/v1/username/sign-up", "sign_up_with_username", "Create an account with a username and sign in.", usernameSignUpRequest{}}, a.signUpWithUsername},
+		{Endpoint{"POST", "/v1/username/sign-in", "sign_in_with_username", "Sign in with a username.", usernameSignInRequest{}}, a.signInWithUsername},
+		{Endpoint{"POST", "/v1/phone/code", "request_phone_code", "Text a sign-in code to a phone number.", phoneRequest{}}, a.requestPhoneCode},
+		{Endpoint{"POST", "/v1/phone/verify", "verify_phone_code", "Sign in with a texted code, creating the account the first time.", phoneCodeRequest{}}, a.verifyPhoneCode},
+		{Endpoint{"POST", "/v1/oauth/{provider}/start", "start_oauth", "Start a social sign-in and get the address to open.", startOAuthRequest{}}, a.startOAuth},
+		{Endpoint{"POST", "/v1/oauth/complete", "complete_oauth", "Finish a social sign-in, creating the account the first time.", completeOAuthRequest{}}, a.completeOAuth},
+		{Endpoint{"POST", "/v1/wallet/challenge", "create_wallet_challenge", "Get the message a wallet must sign.", walletChallengeRequest{}}, a.createWalletChallenge},
+		{Endpoint{"POST", "/v1/wallet/verify", "verify_wallet", "Sign in with a signed wallet message, creating the account the first time.", walletVerifyRequest{}}, a.verifyWallet},
 		{Endpoint{"POST", "/v1/sign-out", "sign_out", "Revoke the current session.", emptyBody{}}, a.authenticated(a.signOut)},
 		{Endpoint{"GET", "/v1/me", "me", "Read the current user.", nil}, a.authenticated(a.me)},
 		{Endpoint{"PATCH", "/v1/me", "update_me", "Update the current profile.", updateMeRequest{}}, a.authenticated(a.updateMe)},
-		{Endpoint{"DELETE", "/v1/me", "delete_account", "Delete the account after password confirmation.", passwordRequest{}}, a.authenticated(a.deleteAccount)},
+		{Endpoint{"DELETE", "/v1/me", "delete_account", "Delete the account after confirming the password, which is empty for accounts without one.", passwordRequest{}}, a.authenticated(a.deleteAccount)},
+		{Endpoint{"POST", "/v1/me/email", "set_email", "Set the email address of an account that has not verified one, and send a verification email.", setEmailRequest{}}, a.authenticated(a.setEmail)},
 		{Endpoint{"GET", "/v1/sessions", "list_sessions", "List the current user's sessions.", nil}, a.authenticated(a.listSessions)},
 		{Endpoint{"DELETE", "/v1/sessions/{session}", "revoke_session", "Revoke a session.", nil}, a.authenticated(a.revokeSession)},
 		{Endpoint{"POST", "/v1/email/verification", "request_email_verification", "Send a verification email.", emptyBody{}}, a.authenticated(a.requestVerification)},
@@ -127,6 +137,8 @@ func (a *App) Handler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
+	mux.HandleFunc("GET /v1/oauth/{provider}/callback", a.oauthCallback)
+	mux.HandleFunc("POST /v1/oauth/{provider}/callback", a.oauthCallback)
 	for _, r := range a.routes() {
 		mux.HandleFunc(r.Method+" "+r.Path, r.handler)
 	}

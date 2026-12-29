@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { api } from "../../lib/api";
+import { accountLabel } from "../../lib/validation";
 import { PageTitle } from "../ui/controls";
 import { useSession } from "./SessionProvider";
 import { useResource } from "./useResource";
@@ -20,7 +21,7 @@ export function Overview() {
     <div className="ui-tiles">
       <Link href="/dashboard/organizations"><span>Organizations</span><strong>{organizations.data?.length ?? "–"}</strong><small>{organizations.error || (waiting ? `${waiting} invitation${waiting === 1 ? "" : "s"} waiting` : "Teams you belong to")}</small></Link>
       <Link href="/dashboard/sessions"><span>Active sessions</span><strong>{active ?? "–"}</strong><small>{sessions.error || "Devices signed in now"}</small></Link>
-      <Link href="/dashboard/account"><span>Email</span><strong>{user.email_verified ? "Verified" : "Unverified"}</strong><small>{user.email}</small></Link>
+      <Link href="/dashboard/account"><span>Email</span><strong>{user.email_verified ? "Verified" : user.email ? "Unverified" : "Not added"}</strong><small>{accountLabel(user)}</small></Link>
     </div>
   </>;
 }

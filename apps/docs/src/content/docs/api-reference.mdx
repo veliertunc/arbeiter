@@ -11,10 +11,20 @@ All endpoints use JSON. Authenticated requests send the `session` cookie. The RE
 | --- | --- | --- | --- |
 | POST | `/v1/sign-up` | Create an account | `signUp` / `sign_up` |
 | POST | `/v1/sign-in` | Authenticate and create a session | `signIn` / `sign_in` |
+| GET | `/v1/auth/methods` | List the optional sign-up methods this server has enabled | `listAuthMethods` / `list_auth_methods` |
+| POST | `/v1/username/sign-up` | Create an account with a username and sign in | `signUpWithUsername` / `sign_up_with_username` |
+| POST | `/v1/username/sign-in` | Sign in with a username | `signInWithUsername` / `sign_in_with_username` |
+| POST | `/v1/phone/code` | Text a sign-in code to a phone number | `requestPhoneCode` / `request_phone_code` |
+| POST | `/v1/phone/verify` | Sign in with a texted code, creating the account the first time | `verifyPhoneCode` / `verify_phone_code` |
+| POST | `/v1/oauth/{provider}/start` | Start a social sign-in and get the address to open | `startOauth` / `start_oauth` |
+| POST | `/v1/oauth/complete` | Finish a social sign-in, creating the account the first time | `completeOauth` / `complete_oauth` |
+| POST | `/v1/wallet/challenge` | Get the message a wallet must sign | `createWalletChallenge` / `create_wallet_challenge` |
+| POST | `/v1/wallet/verify` | Sign in with a signed wallet message, creating the account the first time | `verifyWallet` / `verify_wallet` |
 | POST | `/v1/sign-out` | Revoke the current session | `signOut` / `sign_out` |
 | GET | `/v1/me` | Read the current user | `me` |
 | PATCH | `/v1/me` | Update the current profile | `updateMe` / `update_me` |
-| DELETE | `/v1/me` | Delete the account after password confirmation | `deleteAccount` / `delete_account` |
+| DELETE | `/v1/me` | Delete the account after confirming the password, which is empty for accounts without one | `deleteAccount` / `delete_account` |
+| POST | `/v1/me/email` | Set the email address of an account that has not verified one, and send a verification email | `setEmail` / `set_email` |
 | GET | `/v1/sessions` | List the current user's sessions | `listSessions` / `list_sessions` |
 | DELETE | `/v1/sessions/{session}` | Revoke a session | `revokeSession` / `revoke_session` |
 | POST | `/v1/email/verification` | Send a verification email | `requestEmailVerification` / `request_email_verification` |

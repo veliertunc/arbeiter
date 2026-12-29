@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../../lib/api";
+import { accountLabel } from "../../lib/validation";
 import { isSessionExpired } from "../../lib/errors";
 import { Button, Notice } from "../ui/controls";
 import { useSession } from "./SessionProvider";
@@ -39,7 +40,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         return <Link key={href} href={href} aria-current={active ? "page" : undefined}>{label}</Link>;
       })}</nav>
       <div className="dash-user">
-        <b>{user.name || "No name set"}</b><small>{user.email}</small>
+        <b>{user.name || "No name set"}</b><small>{accountLabel(user)}</small>
         <Notice value={error ? { tone: "error", text: error } : null} />
         <Button variant="secondary" onClick={() => void signOut()}>Sign out</Button>
       </div>

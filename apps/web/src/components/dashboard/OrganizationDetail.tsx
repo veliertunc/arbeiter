@@ -153,7 +153,7 @@ function PendingInvitations({ org, isOwner }: { org: string; isOwner: boolean })
 }
 
 function TransferOwnership({ org, members, onTransferred }: { org: Organization; members: Member[]; onTransferred: (name: string) => Promise<void> }) {
-  const { explain } = useSession();
+  const { user, explain } = useSession();
   const eligible = members.filter(member => member.email_verified);
   const [target, setTarget] = useState("");
   const [password, setPassword] = useState("");
@@ -179,7 +179,7 @@ function TransferOwnership({ org, members, onTransferred }: { org: Organization;
         <option value="">Choose a member</option>
         {eligible.map(member => <option key={member.id} value={member.id}>{member.name ? `${member.name} (${member.email})` : member.email}</option>)}
       </select></label>
-      <Field label="Confirm with your password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />
+      {user.has_password && <Field label="Confirm with your password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} />}
       <Notice value={error ? { tone: "error", text: error } : null} />
       <Button type="submit" variant="danger" busy={busy}>Transfer ownership</Button>
     </form>}

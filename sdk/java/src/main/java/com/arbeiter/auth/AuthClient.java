@@ -65,6 +65,57 @@ public final class AuthClient {
         return request("POST", "/v1/sign-in", object().put("email", email).put("password", password));
     }
 
+    /** List the optional sign-up methods this server has enabled. */
+    public JsonNode listAuthMethods() {
+        return request("GET", "/v1/auth/methods", null);
+    }
+
+    /** Create an account with a username and sign in. Pass null to omit name. */
+    public JsonNode signUpWithUsername(String username, String password, String name) {
+        ObjectNode body = object().put("username", username).put("password", password);
+        if (name != null) body.put("name", name);
+        return request("POST", "/v1/username/sign-up", body);
+    }
+
+    /** Sign in with a username. */
+    public JsonNode signInWithUsername(String username, String password) {
+        return request("POST", "/v1/username/sign-in", object().put("username", username).put("password", password));
+    }
+
+    /** Text a sign-in code to a phone number. */
+    public JsonNode requestPhoneCode(String phone) {
+        return request("POST", "/v1/phone/code", object().put("phone", phone));
+    }
+
+    /** Sign in with a texted code, creating the account the first time. Pass null to omit name. */
+    public JsonNode verifyPhoneCode(String phone, String code, String name) {
+        ObjectNode body = object().put("phone", phone).put("code", code);
+        if (name != null) body.put("name", name);
+        return request("POST", "/v1/phone/verify", body);
+    }
+
+    /** Start a social sign-in and get the address to open. Pass null to omit platform. */
+    public JsonNode startOauth(String provider, String platform) {
+        ObjectNode body = object();
+        if (platform != null) body.put("platform", platform);
+        return request("POST", "/v1/oauth/" + segment(provider) + "/start", body);
+    }
+
+    /** Finish a social sign-in, creating the account the first time. */
+    public JsonNode completeOauth(String code, String verifier) {
+        return request("POST", "/v1/oauth/complete", object().put("code", code).put("verifier", verifier));
+    }
+
+    /** Get the message a wallet must sign. */
+    public JsonNode createWalletChallenge(String wallet, String address) {
+        return request("POST", "/v1/wallet/challenge", object().put("wallet", wallet).put("address", address));
+    }
+
+    /** Sign in with a signed wallet message, creating the account the first time. */
+    public JsonNode verifyWallet(String challengeId, String signature) {
+        return request("POST", "/v1/wallet/verify", object().put("challenge_id", challengeId).put("signature", signature));
+    }
+
     /** Revoke the current session. */
     public JsonNode signOut() {
         return request("POST", "/v1/sign-out", object());
@@ -80,9 +131,16 @@ public final class AuthClient {
         return request("PATCH", "/v1/me", object().put("name", name));
     }
 
-    /** Delete the account after password confirmation. */
+    /** Delete the account after confirming the password, which is empty for accounts without one. */
     public JsonNode deleteAccount(String password) {
         return request("DELETE", "/v1/me", object().put("password", password));
+    }
+
+    /** Set the email address of an account that has not verified one, and send a verification email. Pass null to omit password. */
+    public JsonNode setEmail(String email, String password) {
+        ObjectNode body = object().put("email", email);
+        if (password != null) body.put("password", password);
+        return request("POST", "/v1/me/email", body);
     }
 
     /** List the current user's sessions. */

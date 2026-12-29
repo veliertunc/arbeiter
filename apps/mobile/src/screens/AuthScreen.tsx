@@ -14,11 +14,7 @@ export function AuthScreen() {
         <Text style={styles.title}>{auth.user ? "You’re all set." : auth.isSignUp ? "Create your\naccount." : "Welcome\nback."}</Text>
         <Text style={styles.subtitle}>{auth.user ? "Your secure session is active on this device." : "Simple, secure access to your workspace."}</Text>
       </View>
-      <AuthCard
-        user={auth.user} email={auth.email} password={auth.password} name={auth.name} isSignUp={auth.isSignUp}
-        busy={auth.busy} message={auth.message} setEmail={auth.setEmail} setPassword={auth.setPassword} setName={auth.setName}
-        toggleMode={() => auth.setIsSignUp(!auth.isSignUp)} submit={auth.submit} signOut={auth.signOut}
-      />
+      <AuthCard auth={auth} />
       <SecurityNote />
       <Text style={styles.footer}>ARBEITER AUTH · IDENTITY INFRASTRUCTURE</Text>
     </ScrollView>

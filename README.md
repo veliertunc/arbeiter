@@ -1,8 +1,8 @@
 # Auth Platform
 
-A Go/PostgreSQL authentication and user-management API foundation. It provides password sign-up/sign-in, opaque server-side sessions in HttpOnly cookies, email verification and password-reset tokens, profile and account lifecycle management, organizations, membership roles, session controls, PostgreSQL-backed throttling, and audit events.
+A Go/PostgreSQL authentication and user-management API foundation. It provides password sign-up/sign-in, optional sign-up with a username, phone number, social account, or crypto wallet, opaque server-side sessions in HttpOnly cookies, email verification and password-reset tokens, profile and account lifecycle management, organizations, membership roles, session controls, PostgreSQL-backed throttling, and audit events.
 
-This is not a drop-in Clerk replacement. OAuth/social sign-in, passkeys, MFA, emailed invitations, tenant-specific domains, hosted frontend components, and billing are not implemented. Review authorization rules and configure monitoring, encrypted backups, and retention before launch.
+This is not a drop-in Clerk replacement. Linking several sign-in methods to one account, passkeys, MFA, emailed invitations, tenant-specific domains, hosted frontend components, and billing are not implemented. Review authorization rules and configure monitoring, encrypted backups, and retention before launch.
 
 ## Code layout
 
@@ -11,6 +11,7 @@ The Go service lives in `apps/backend/`; the paths below are relative to it. Its
 - `app.go` wires configuration, middleware, and authentication context; `routes.go` holds the route table and request types.
 - `internal/sdkgen/` and `cmd/sdkgen/` generate the language SDKs from that route table.
 - `authentication.go`, `users.go`, and `sessions.go` handle sign-in/sign-up, user CRUD, and session lifecycle respectively.
+- `username.go`, `phone.go`, `oauth.go`, and `wallet.go` hold the optional sign-up methods; `methods.go` reads their settings, `oauth_providers.go` describes each social provider, `apple.go` and `evm.go` cover Apple keys and Ethereum signatures, and `accounts.go` creates and signs in the resulting accounts.
 - `email.go`, `action_tokens.go`, and `mailer.go` separate verification/reset endpoints, token persistence, and SMTP transport.
 - `organizations.go` and `invitations.go` contain organization, membership, and invitation operations; `rate_limit.go` and `audit.go` own abuse controls and audit writes.
 - `http.go` and `security.go` contain shared request/response and cryptographic/validation helpers.
@@ -100,7 +101,30 @@ The migration service applies the numbered SQL files on startup. They are idempo
 | `SMTP_USERNAME`, `SMTP_PASSWORD`      |   Optional | SMTP credentials when required.                                                                                                           |
 | `LISTEN_ADDR`                         |         No | Bind address, defaults to `:8080`.                                                                                                        |
 | `APP_ENV`                             |         No | Defaults to production checks. Use `development` only locally.                                                                            |
+| `PUBLIC_API_URL`                      |      OAuth | Public address of the API. Providers redirect to it. Production requires HTTPS.                                                           |
+| `OAUTH_<ID>_CLIENT_ID`, `_CLIENT_SECRET` |         No | Enables a social provider. See [Optional sign-up methods](#optional-sign-up-methods).                                                     |
+| `USERNAME_SIGN_UP`                    |         No | `true` allows accounts with a username instead of an email address.                                                                       |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` |         No | Enable phone sign-in. `TWILIO_FROM` is a number or messaging service ID.                                                                  |
+| `PHONE_COUNTRY_CODES`                 |         No | Country codes that may receive texts, such as `+1,+90`. Empty allows all.                                                                 |
+| `WALLET_PROVIDERS`                    |         No | Any of `base`, `coinbase_wallet`, `metamask`, `okx_wallet`, `solana`, separated by commas.                                                |
+| `BASE_RPC_URL`                        |     `base` | Base JSON-RPC address for checking smart contract wallet signatures.                                                                      |
+| `NATIVE_REDIRECT_URL`                 |         No | App link that finishes social sign-in in the mobile app, such as `arbeiter-auth://oauth`.                                                 |
 | `TRUSTED_PROXY_CIDRS`                 |         No | Comma-separated trusted proxy IP ranges. Forwarded IP is honored only for a trusted direct peer. Proxies must sanitize `X-Forwarded-For`. |
+
+## Optional sign-up methods
+
+Email and password always work. Everything else is off until configured, and `GET /v1/auth/methods` tells the apps what to show.
+
+- **Username:** `USERNAME_SIGN_UP=true`.
+- **Phone:** six-digit codes by text message through Twilio. Set `PHONE_COUNTRY_CODES` to the countries you serve; open SMS endpoints attract fraud.
+- **Social accounts:** `google`, `github`, `apple`, `facebook`, `x`, `microsoft`, `linkedin`, `dropbox`, `discord`, `twitch`, `tiktok`, `gitlab`, `huggingface`, `slack`, `linear`, `atlassian`, `bitbucket`, `hubspot`, `coinbase`, `notion`, `box`, `line`, `xero`, `vercel`, and `agentid`. Register an app with the provider, use `<PUBLIC_API_URL>/v1/oauth/<id>/callback` as its redirect address, and set `OAUTH_<ID>_CLIENT_ID` and `OAUTH_<ID>_CLIENT_SECRET`. Apple uses `OAUTH_APPLE_CLIENT_ID`, `_TEAM_ID`, `_KEY_ID`, and `_PRIVATE_KEY` instead. Apple and TikTok accept only HTTPS redirect addresses, and Coinbase approves OAuth partners individually.
+- **Wallets:** set `WALLET_PROVIDERS`. People sign a message; nothing is sent to a blockchain. One Ethereum address is one account, whichever wallet app signs.
+
+How these accounts behave:
+
+- An email address is stored only when the provider says it is verified. Google, GitHub, Apple, LinkedIn, Dropbox, Discord, Twitch, GitLab, Hugging Face, Slack, Bitbucket, and AgentID do; the others do not, so those people add an address with `POST /v1/me/email`. Organizations need a verified address.
+- Signing in with a provider never joins an existing account with the same email. The API answers 409 and the person signs in the way they did before.
+- Accounts without a password confirm sensitive actions, such as deletion, by having signed in within the last 10 minutes. They can set a password with a reset email.
 
 ## API
 
@@ -117,6 +141,14 @@ All request and response bodies use JSON. The `session` cookie is HttpOnly, Same
 | `DELETE`        | `/v1/sessions/{session}`                 | Revoke one of the current user's sessions                                          |
 | `GET`, `PATCH`  | `/v1/me`                                 | Read/update current profile                                                        |
 | `DELETE`        | `/v1/me`                                 | Delete account after password confirmation; requires resolving owned organizations |
+| `GET`           | `/v1/auth/methods`                       | List the enabled optional sign-up methods                                          |
+| `POST`          | `/v1/username/sign-up`, `/v1/username/sign-in` | Create or open an account with a `username` and `password`                   |
+| `POST`          | `/v1/phone/code`, `/v1/phone/verify`     | Text a code to `phone`, then sign in or up with `code`                             |
+| `POST`          | `/v1/oauth/{provider}/start`             | Get `authorization_url` to open and a `verifier` to keep                           |
+| `GET`, `POST`   | `/v1/oauth/{provider}/callback`          | Receives the browser from the provider; not called by clients                      |
+| `POST`          | `/v1/oauth/complete`                     | Sign in or up with the returned `code` and the `verifier`                          |
+| `POST`          | `/v1/wallet/challenge`, `/v1/wallet/verify` | Get a message for `wallet` and `address`, then sign in or up with its `signature` |
+| `POST`          | `/v1/me/email`                           | Set the address of an account that has not verified one (`email`, `password` if it has one) |
 | `POST`          | `/v1/email/verification`                 | Send verification email                                                            |
 | `POST`          | `/v1/email/verification/consume`         | Consume `{ "token": "..." }`                                                       |
 | `POST`          | `/v1/password/reset`                     | Request reset email (`email`)                                                      |

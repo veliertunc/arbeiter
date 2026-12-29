@@ -1,8 +1,22 @@
 export type User = {
   id: string;
+  /** Empty for accounts that signed up without an email address. */
   email: string;
   name?: string;
   email_verified: boolean;
+  username?: string;
+  phone?: string;
+  has_password: boolean;
+};
+
+export type AuthOption = { id: string; name: string };
+
+/** The optional ways to sign up that the server has enabled. */
+export type AuthMethods = {
+  username: boolean;
+  phone: boolean;
+  oauth: AuthOption[];
+  wallets: AuthOption[];
 };
 
 export type Session = {

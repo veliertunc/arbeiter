@@ -40,8 +40,8 @@ export function Notice({ value }: { value: NoticeValue }) {
   return <div aria-live="polite">{value && <p className={`ui-notice ${value.tone}`}>{value.text}</p>}</div>;
 }
 
-export function Panel({ title, description, tone, children }: { title: string; description?: string; tone?: "danger"; children: ReactNode }) {
-  return <section className={`ui-panel ${tone ?? ""}`}>
+export function Panel({ id, title, description, tone, children }: { id?: string; title: string; description?: string; tone?: "danger"; children: ReactNode }) {
+  return <section id={id} className={`ui-panel ${tone ?? ""}`}>
     <header><h2>{title}</h2>{description && <p>{description}</p>}</header>
     {children}
   </section>;

@@ -65,8 +65,15 @@ func main() {
 		defer ticker.Stop()
 		for range ticker.C {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			if _, e := db.ExecContext(ctx, `DELETE FROM rate_limits WHERE window_start < now()-interval '1 day'`); e != nil {
-				logger.Error("rate-limit cleanup failed", "error", e)
+			for _, statement := range []string{
+				`DELETE FROM rate_limits WHERE window_start < now()-interval '1 day'`,
+				`DELETE FROM oauth_flows WHERE expires_at < now()`,
+				`DELETE FROM wallet_challenges WHERE expires_at < now()`,
+				`DELETE FROM phone_codes WHERE expires_at < now()`,
+			} {
+				if _, e := db.ExecContext(ctx, statement); e != nil {
+					logger.Error("cleanup failed", "error", e)
+				}
 			}
 			cancel()
 		}

@@ -59,6 +59,51 @@ class AuthClient:
         """Authenticate and create a session."""
         return self._request("POST", "/v1/sign-in", {"email": email, "password": password})
 
+    def list_auth_methods(self):
+        """List the optional sign-up methods this server has enabled."""
+        return self._request("GET", "/v1/auth/methods")
+
+    def sign_up_with_username(self, username: str, password: str, name: str | None = None):
+        """Create an account with a username and sign in."""
+        body = {"username": username, "password": password}
+        if name is not None:
+            body["name"] = name
+        return self._request("POST", "/v1/username/sign-up", body)
+
+    def sign_in_with_username(self, username: str, password: str):
+        """Sign in with a username."""
+        return self._request("POST", "/v1/username/sign-in", {"username": username, "password": password})
+
+    def request_phone_code(self, phone: str):
+        """Text a sign-in code to a phone number."""
+        return self._request("POST", "/v1/phone/code", {"phone": phone})
+
+    def verify_phone_code(self, phone: str, code: str, name: str | None = None):
+        """Sign in with a texted code, creating the account the first time."""
+        body = {"phone": phone, "code": code}
+        if name is not None:
+            body["name"] = name
+        return self._request("POST", "/v1/phone/verify", body)
+
+    def start_oauth(self, provider: str, platform: str | None = None):
+        """Start a social sign-in and get the address to open."""
+        body = {}
+        if platform is not None:
+            body["platform"] = platform
+        return self._request("POST", f"/v1/oauth/{_segment(provider)}/start", body)
+
+    def complete_oauth(self, code: str, verifier: str):
+        """Finish a social sign-in, creating the account the first time."""
+        return self._request("POST", "/v1/oauth/complete", {"code": code, "verifier": verifier})
+
+    def create_wallet_challenge(self, wallet: str, address: str):
+        """Get the message a wallet must sign."""
+        return self._request("POST", "/v1/wallet/challenge", {"wallet": wallet, "address": address})
+
+    def verify_wallet(self, challenge_id: str, signature: str):
+        """Sign in with a signed wallet message, creating the account the first time."""
+        return self._request("POST", "/v1/wallet/verify", {"challenge_id": challenge_id, "signature": signature})
+
     def sign_out(self):
         """Revoke the current session."""
         return self._request("POST", "/v1/sign-out", {})
@@ -72,8 +117,15 @@ class AuthClient:
         return self._request("PATCH", "/v1/me", {"name": name})
 
     def delete_account(self, password: str):
-        """Delete the account after password confirmation."""
+        """Delete the account after confirming the password, which is empty for accounts without one."""
         return self._request("DELETE", "/v1/me", {"password": password})
+
+    def set_email(self, email: str, password: str | None = None):
+        """Set the email address of an account that has not verified one, and send a verification email."""
+        body = {"email": email}
+        if password is not None:
+            body["password"] = password
+        return self._request("POST", "/v1/me/email", body)
 
     def list_sessions(self):
         """List the current user's sessions."""

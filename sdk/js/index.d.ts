@@ -22,14 +22,34 @@ export class AuthClient {
   signUp(email: string, password: string, name?: string): Promise<AuthResult | undefined>;
   /** Authenticate and create a session. */
   signIn(email: string, password: string): Promise<AuthResult | undefined>;
+  /** List the optional sign-up methods this server has enabled. */
+  listAuthMethods(): Promise<AuthResult | undefined>;
+  /** Create an account with a username and sign in. */
+  signUpWithUsername(username: string, password: string, name?: string): Promise<AuthResult | undefined>;
+  /** Sign in with a username. */
+  signInWithUsername(username: string, password: string): Promise<AuthResult | undefined>;
+  /** Text a sign-in code to a phone number. */
+  requestPhoneCode(phone: string): Promise<AuthResult | undefined>;
+  /** Sign in with a texted code, creating the account the first time. */
+  verifyPhoneCode(phone: string, code: string, name?: string): Promise<AuthResult | undefined>;
+  /** Start a social sign-in and get the address to open. */
+  startOauth(provider: string, platform?: string): Promise<AuthResult | undefined>;
+  /** Finish a social sign-in, creating the account the first time. */
+  completeOauth(code: string, verifier: string): Promise<AuthResult | undefined>;
+  /** Get the message a wallet must sign. */
+  createWalletChallenge(wallet: string, address: string): Promise<AuthResult | undefined>;
+  /** Sign in with a signed wallet message, creating the account the first time. */
+  verifyWallet(challengeID: string, signature: string): Promise<AuthResult | undefined>;
   /** Revoke the current session. */
   signOut(): Promise<AuthResult | undefined>;
   /** Read the current user. */
   me(): Promise<AuthResult | undefined>;
   /** Update the current profile. */
   updateMe(name: string): Promise<AuthResult | undefined>;
-  /** Delete the account after password confirmation. */
+  /** Delete the account after confirming the password, which is empty for accounts without one. */
   deleteAccount(password: string): Promise<AuthResult | undefined>;
+  /** Set the email address of an account that has not verified one, and send a verification email. */
+  setEmail(email: string, password?: string): Promise<AuthResult | undefined>;
   /** List the current user's sessions. */
   listSessions(): Promise<AuthResult | undefined>;
   /** Revoke a session. */

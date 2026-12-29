@@ -14,6 +14,10 @@ func (a *App) requestVerification(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, message{"email already verified"})
 		return
 	}
+	if u.Email == "" {
+		writeJSON(w, 400, message{"add an email address first"})
+		return
+	}
 	if e := a.issueActionToken(r.Context(), u.ID, "verify"); e != nil {
 		a.log.Error("verification delivery failed", "user_id", u.ID, "error", e)
 		writeJSON(w, 503, message{"email delivery unavailable"})

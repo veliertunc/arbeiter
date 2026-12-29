@@ -13,6 +13,14 @@ export function slugify(name: string) {
 export const SLUG_PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
 export const UUID_PATTERN = "[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 
+/** Mirrors NormalizeUsername in apps/backend/internal/auth/username.go, which also lowercases. */
+export const USERNAME_PATTERN = "[a-zA-Z][a-zA-Z0-9_]{2,29}";
+
+/** What to call an account that may have no name or email address. */
+export function accountLabel(user: { email: string; username?: string; phone?: string }) {
+  return user.email || (user.username ? `@${user.username}` : user.phone ?? "");
+}
+
 /** Only same-app dashboard paths are accepted, so a crafted link cannot redirect elsewhere after sign-in. */
 export function safeNext(next: string | null | undefined) {
   return next && /^\/dashboard(\/[\w-]+)*$/.test(next) ? next : "/dashboard";

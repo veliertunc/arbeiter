@@ -14,16 +14,22 @@ func (a *App) rateLimited(r *http.Request) (bool, int) {
 	limit := 120
 	scope := r.URL.Path
 	switch r.URL.Path {
-	case "/v1/sign-in":
+	case "/v1/sign-in", "/v1/username/sign-in":
 		scope = "sign-in"
 		limit = 10
-	case "/v1/sign-up":
+	case "/v1/sign-up", "/v1/username/sign-up":
 		scope = "sign-up"
 		limit = 5
 	case "/v1/password/reset":
 		scope = "password-reset"
 		limit = 5
-	case "/v1/email/verification":
+	case "/v1/phone/code":
+		scope = "phone-code"
+		limit = 5
+	case "/v1/phone/verify":
+		scope = "phone-verify"
+		limit = 10
+	case "/v1/email/verification", "/v1/me/email":
 		scope = "verification"
 		limit = 5
 	case "/v1/password/reset/consume":
@@ -35,6 +41,14 @@ func (a *App) rateLimited(r *http.Request) (bool, int) {
 	default:
 		if strings.HasPrefix(r.URL.Path, "/v1/organizations/") {
 			scope = "organization-management"
+		} else if strings.HasPrefix(r.URL.Path, "/v1/oauth/") {
+			scope = "oauth"
+			limit = 30
+		} else if strings.HasPrefix(r.URL.Path, "/v1/wallet/") {
+			scope = "wallet"
+			limit = 30
+		} else if r.URL.Path == "/v1/auth/methods" {
+			scope = "auth-methods"
 		} else if strings.HasPrefix(r.URL.Path, "/v1/invitations/") {
 			scope = "invitation-management"
 		} else if strings.HasPrefix(r.URL.Path, "/v1/sessions/") {

@@ -1,5 +1,6 @@
 "use client";
 import { useAuthPanel } from "../../hooks/useAuthPanel";
+import { accountLabel } from "../../lib/validation";
 
 export default function AuthPanel() {
   const auth = useAuthPanel();
@@ -12,7 +13,7 @@ export default function AuthPanel() {
     </div>
     {auth.user ? <div className="signed-in">
       <div className="signed-avatar">{auth.user.name?.[0]?.toUpperCase() ?? "A"}</div>
-      <b>{auth.user.name || auth.user.email}</b><small>{auth.user.email}</small>
+      <b>{auth.user.name || accountLabel(auth.user)}</b><small>{accountLabel(auth.user)}</small>
       <button onClick={() => void auth.signOut()}>Sign out</button>
     </div> : <form onSubmit={auth.signIn}>
       <label>Email address<input type="email" autoComplete="email" placeholder="you@company.com" value={auth.email} onChange={event => auth.setEmail(event.target.value)} required/></label>

@@ -59,6 +59,66 @@ nlohmann::json AuthClient::sign_in(const std::string& email, const std::string& 
     return request("POST", "/v1/sign-in", &body);
 }
 
+nlohmann::json AuthClient::list_auth_methods() {
+    return request("GET", "/v1/auth/methods");
+}
+
+nlohmann::json AuthClient::sign_up_with_username(const std::string& username, const std::string& password, const std::string& name) {
+    auto body = nlohmann::json::object();
+    body["username"] = username;
+    body["password"] = password;
+    if (!name.empty()) body["name"] = name;
+    return request("POST", "/v1/username/sign-up", &body);
+}
+
+nlohmann::json AuthClient::sign_in_with_username(const std::string& username, const std::string& password) {
+    auto body = nlohmann::json::object();
+    body["username"] = username;
+    body["password"] = password;
+    return request("POST", "/v1/username/sign-in", &body);
+}
+
+nlohmann::json AuthClient::request_phone_code(const std::string& phone) {
+    auto body = nlohmann::json::object();
+    body["phone"] = phone;
+    return request("POST", "/v1/phone/code", &body);
+}
+
+nlohmann::json AuthClient::verify_phone_code(const std::string& phone, const std::string& code, const std::string& name) {
+    auto body = nlohmann::json::object();
+    body["phone"] = phone;
+    body["code"] = code;
+    if (!name.empty()) body["name"] = name;
+    return request("POST", "/v1/phone/verify", &body);
+}
+
+nlohmann::json AuthClient::start_oauth(const std::string& provider, const std::string& platform) {
+    auto body = nlohmann::json::object();
+    if (!platform.empty()) body["platform"] = platform;
+    return request("POST", "/v1/oauth/" + encode_segment(provider) + "/start", &body);
+}
+
+nlohmann::json AuthClient::complete_oauth(const std::string& code, const std::string& verifier) {
+    auto body = nlohmann::json::object();
+    body["code"] = code;
+    body["verifier"] = verifier;
+    return request("POST", "/v1/oauth/complete", &body);
+}
+
+nlohmann::json AuthClient::create_wallet_challenge(const std::string& wallet, const std::string& address) {
+    auto body = nlohmann::json::object();
+    body["wallet"] = wallet;
+    body["address"] = address;
+    return request("POST", "/v1/wallet/challenge", &body);
+}
+
+nlohmann::json AuthClient::verify_wallet(const std::string& challenge_id, const std::string& signature) {
+    auto body = nlohmann::json::object();
+    body["challenge_id"] = challenge_id;
+    body["signature"] = signature;
+    return request("POST", "/v1/wallet/verify", &body);
+}
+
 nlohmann::json AuthClient::sign_out() {
     auto body = nlohmann::json::object();
     return request("POST", "/v1/sign-out", &body);
@@ -78,6 +138,13 @@ nlohmann::json AuthClient::delete_account(const std::string& password) {
     auto body = nlohmann::json::object();
     body["password"] = password;
     return request("DELETE", "/v1/me", &body);
+}
+
+nlohmann::json AuthClient::set_email(const std::string& email, const std::string& password) {
+    auto body = nlohmann::json::object();
+    body["email"] = email;
+    if (!password.empty()) body["password"] = password;
+    return request("POST", "/v1/me/email", &body);
 }
 
 nlohmann::json AuthClient::list_sessions() {

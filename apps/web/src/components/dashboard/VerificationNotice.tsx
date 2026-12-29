@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "../../lib/api";
 import { Button, Notice } from "../ui/controls";
@@ -10,6 +11,11 @@ export function VerificationNotice() {
   const [notice, setNotice] = useState<NoticeValue>(null);
   const [busy, setBusy] = useState(false);
   if (user.email_verified) return null;
+
+  if (!user.email) return <section className="ui-callout">
+    <div><b>Your account has no email address</b><p>Add and verify one to create, join or manage organizations, and to recover your account.</p></div>
+    <Link className="ui-button secondary" href="/dashboard/account#email">Add an email address</Link>
+  </section>;
 
   const send = async () => {
     setBusy(true);
